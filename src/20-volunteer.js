@@ -64,7 +64,7 @@ function renderAuth(){
     <form class="stack" data-f="newpass"><div class="field"><label for="np-pass">Nové heslo</label><input class="input" id="np-pass" name="pass" type="password" minlength="8" autocomplete="new-password" placeholder="Aspoň 8 znakov" required></div>${err}
     <button class="btn btn-primary btn-block" type="submit">Uložiť heslo</button></form></div></div>`;
   if (S.authMode === "forgot") return `<div class="wrap auth">${head}<div class="stack-lg"><div class="stack"><h1>Zabudnuté heslo</h1><p class="muted">Pošleme ti e-mail s odkazom na nastavenie nového hesla.</p></div>
-    <form class="stack" data-f="forgot"><div class="field"><label for="fg-email">E-mail</label><input class="input" id="fg-email" name="email" type="email" autocomplete="email" required></div>${err}
+    <form class="stack" data-f="forgot"><div class="field"><label for="fg-email">E-mail</label><input class="input" id="fg-email" name="email" type="email" autocomplete="email" value="${esc(S.loginEmail || "")}" required></div>${err}
     <button class="btn btn-primary btn-block" type="submit">Poslať odkaz</button></form><button class="linkbtn" style="align-self:center" data-a="authBack">Späť na prihlásenie</button></div></div>`;
   return `<div class="wrap auth">${head}
     <div class="stack-lg">
@@ -72,7 +72,7 @@ function renderAuth(){
       <p class="muted">Sleduj svoje šichty, prihlasuj sa na podujatia a uplatňuj benefity.</p></div>
       <div class="seg" role="tablist"><button class="on" data-a="authMode" data-v="login">Prihlásenie</button><button data-a="authMode" data-v="register">Registrácia</button></div>
       <form class="stack" data-f="login">
-        <div class="field"><label for="a-email">E-mail</label><input class="input" id="a-email" name="email" type="email" autocomplete="email" required></div>
+        <div class="field"><label for="a-email">E-mail</label><input class="input" id="a-email" name="email" type="email" autocomplete="email" value="${esc(S.loginEmail || "")}" required></div>
         <div class="field"><label for="a-pass">Heslo</label><input class="input" id="a-pass" name="pass" type="password" autocomplete="current-password" required></div>
         ${err}
         <button class="btn btn-primary btn-block" type="submit">Prihlásiť sa</button>

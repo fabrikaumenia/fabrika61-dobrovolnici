@@ -87,7 +87,16 @@ const A = {
     if (MULTI.includes(k)){ const a = F.data[k]; const i = a.indexOf(v); if (i >= 0) a.splice(i, 1); else a.push(v); }
     else F.data[k] = F.data[k] === v ? "" : v;
     delete F.err[k]; },
-  fnext: () => { if (validateStep(S.form.step)){ S.form.step++; toTop(); } else S.focusErr = true; },
+  fnext: async () => { const F = S.form; if (!validateStep(F.step)){ S.focusErr = true; return; }
+    if (F.mode === "register" && F.step === 0){
+      let r = null;
+      try { const { data, error } = await sb.rpc("registration_check", {p_email:F.data.email.trim(), p_phone:F.data.phone}); if (!error) r = data; } catch (e){}
+      F.known = r?.status === "profile";
+      if (r?.status === "account" && !(r.by === "phone" && F.phoneOk === F.data.phone)){ F.exists = r; toTop(); return; }
+    }
+    F.exists = null; F.step++; toTop(); },
+  regLogin: el => { const F = S.form; S.loginEmail = F.exists?.by === "email" ? F.data.email.trim() : ""; S.form = null; S.authErr = null; S.authMode = el.dataset.v || "login"; toTop(); },
+  regAnyway: () => { const F = S.form; F.phoneOk = F.data.phone; F.exists = null; F.step++; toTop(); },
   fback: () => { const F = S.form; if (F.step > 0){ F.step--; F.err = {}; toTop(); } else { if (F.mode === "register") S.authMode = "login"; S.form = null; } },
   fclose: () => { S.form = null; },
   fsave: () => { if (!validateStep(S.form.step)){ S.focusErr = true; return; } return commitForm(); },

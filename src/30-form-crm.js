@@ -65,6 +65,17 @@ function fChips(k, label, opts, o = {}){
     ${o.extra || ""}${fErr(k)}</fieldset>`;
 }
 
+// registrácia: človek už má účet (podľa e-mailu alebo telefónu)
+function existsBox(F){
+  const x = F.exists, byMail = x.by === "email";
+  return `<section class="dupbox" role="alert" style="margin-top:0"><div class="row" style="gap:8px">${ico("user")}<b>Vyzerá to, že už u nás máš účet</b></div>
+    <p class="fs13" style="margin:6px 0 12px">${byMail ? `E-mail <b>${esc(F.data.email.trim())}</b> už má účet v aplikácii. Prihlás sa ním. Ak si nepamätáš heslo, nastav si nové.`
+      : `Telefónne číslo <b>${esc(F.data.phone)}</b> už patrí účtu${x.hint ? ` s e-mailom <b>${esc(x.hint)}</b>` : ""}. Prihlás sa ${x.hint ? "týmto e-mailom" : "e-mailom, ktorý si použil/a pri registrácii"}. Ak si nepamätáš heslo, nastav si nové.`}</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" data-a="regLogin" data-v="login">Prihlásiť sa</button><button class="btn btn-ghost btn-sm" data-a="regLogin" data-v="forgot">Zabudnuté heslo</button></div>
+    ${byMail ? "" : `<button class="linkbtn" style="margin-top:10px" data-a="regAnyway">Nie som to ja, pokračovať v registrácii</button>`}
+  </section>`;
+}
+
 function renderForm(){
   const F = S.form, d = F.data, i = F.step, last = i === STEPS.length - 1, reg = F.mode === "register";
   const heads = {register:"Registrácia dobrovoľníka", self:"Moje údaje", complete:"Doplň svoje údaje", "admin-new":"Nový dobrovoľník", "admin-edit":`Upraviť: ${esc(d.first)} ${esc(d.last)}`};
@@ -81,6 +92,7 @@ function renderForm(){
     ${fChips("age","Veková kategória",OPT.age,{req:1})}
     ${reg ? fText("pass","Heslo do aplikácie",{req:1, type:"password", ph:"Aspoň 8 znakov", ac:"new-password"}) : ""}`;
   if (i === 1) body = `
+    ${reg && F.known ? `<p class="note">Už ťa máme v evidencii. Po dokončení registrácie ťa prepojíme s tvojím doterajším profilom a účasťami.</p>` : ""}
     ${fChips("when","Kedy nám vieš pomáhať?",OPT.when,{req:1})}
     ${fChips("part","V tie dni môžeš skôr",OPT.part,{req:1})}
     ${fChips("freq","Ako často chceš byť oslovený/á?",OPT.freq,{req:1})}
@@ -107,6 +119,7 @@ function renderForm(){
       <div class="steps" aria-hidden="true">${STEPS.map((_, j) => `<i class="${j <= i ? "on" : ""}"></i>`).join("")}</div>
       <h1 style="font-size:28px">${heads[F.mode]}</h1>
     </div>
+    ${i === 0 && F.exists ? existsBox(F) : ""}
     <div class="stack-lg">${body}</div>
     <div class="formfoot">
       ${i === 0 && F.mode === "complete" ? `<button class="btn btn-ghost" data-a="logout">Odhlásiť</button>` : `<button class="btn btn-ghost" data-a="fback">${i === 0 ? (reg ? "Späť na prihlásenie" : "Zrušiť") : "Späť"}</button>`}

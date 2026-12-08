@@ -135,6 +135,17 @@ const createClient = (() => {
       const max = Math.max(0, ...Object.values(c));
       return {data:Object.entries(c).filter(([, n]) => n === max && max > 0).map(([id, n]) => { const v = T.volunteers.find(x => x.id === id); return {volunteer_id:id, first_name:v.first_name, last_name:v.last_name, nick:v.nick, photo_url:v.photo_url, n}; }), error:null};
     }
+    if (fn === "registration_check"){
+      const np = p => { const d = String(p || "").replace(/\D/g, ""); return d.length >= 9 ? d.slice(-9) : ""; };
+      const mask = e => { const [l, dom] = e.split("@"); return l.slice(0, l.length <= 3 ? 1 : 2) + "•••@" + dom; };
+      const em = String(a.p_email || "").trim().toLowerCase(), ph = np(a.p_phone), ok = x => ({data:x, error:null});
+      if (em && T.volunteers.some(v => v.user_id && (v.email || "").toLowerCase() === em)) return ok({status:"account", by:"email"});
+      const acc = ph ? T.volunteers.filter(v => v.user_id && np(v.phone) === ph) : [];
+      if (acc.length) return ok({status:"account", by:"phone", hint:acc.length === 1 ? mask(acc[0].email) : null});
+      if (em && T.volunteers.some(v => !v.user_id && (v.email || "").toLowerCase() === em)) return ok({status:"profile", by:"email"});
+      if (ph && T.volunteers.filter(v => !v.user_id && np(v.phone) === ph).length === 1) return ok({status:"profile", by:"phone"});
+      return ok({status:"none"});
+    }
     if (fn === "admin_merge_volunteers"){
       const k = T.volunteers.find(v => v.id === a.p_keep), d = T.volunteers.find(v => v.id === a.p_drop);
       if (k.user_id && d.user_id) return {data:null, error:{message:"Oba profily majú vlastné prihlásenie."}};

@@ -1,7 +1,7 @@
 /* Fabrika 61 – aplikácia pre dobrovoľníkov
    Jeden ES modul bez build kroku. Dáta sú v Supabase, stránka je statická. */
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
-import { CFG } from "./config.js?v=f9279dec";
+import { CFG } from "./config.js?v=d8596973";
 
 const sb = createClient(CFG.supabaseUrl, CFG.supabaseKey, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "implicit" },
@@ -277,7 +277,7 @@ function renderAuth(){
     <form class="stack" data-f="newpass"><div class="field"><label for="np-pass">Nové heslo</label><input class="input" id="np-pass" name="pass" type="password" minlength="8" autocomplete="new-password" placeholder="Aspoň 8 znakov" required></div>${err}
     <button class="btn btn-primary btn-block" type="submit">Uložiť heslo</button></form></div></div>`;
   if (S.authMode === "forgot") return `<div class="wrap auth">${head}<div class="stack-lg"><div class="stack"><h1>Zabudnuté heslo</h1><p class="muted">Pošleme ti e-mail s odkazom na nastavenie nového hesla.</p></div>
-    <form class="stack" data-f="forgot"><div class="field"><label for="fg-email">E-mail</label><input class="input" id="fg-email" name="email" type="email" autocomplete="email" required></div>${err}
+    <form class="stack" data-f="forgot"><div class="field"><label for="fg-email">E-mail</label><input class="input" id="fg-email" name="email" type="email" autocomplete="email" value="${esc(S.loginEmail || "")}" required></div>${err}
     <button class="btn btn-primary btn-block" type="submit">Poslať odkaz</button></form><button class="linkbtn" style="align-self:center" data-a="authBack">Späť na prihlásenie</button></div></div>`;
   return `<div class="wrap auth">${head}
     <div class="stack-lg">
@@ -285,7 +285,7 @@ function renderAuth(){
       <p class="muted">Sleduj svoje šichty, prihlasuj sa na podujatia a uplatňuj benefity.</p></div>
       <div class="seg" role="tablist"><button class="on" data-a="authMode" data-v="login">Prihlásenie</button><button data-a="authMode" data-v="register">Registrácia</button></div>
       <form class="stack" data-f="login">
-        <div class="field"><label for="a-email">E-mail</label><input class="input" id="a-email" name="email" type="email" autocomplete="email" required></div>
+        <div class="field"><label for="a-email">E-mail</label><input class="input" id="a-email" name="email" type="email" autocomplete="email" value="${esc(S.loginEmail || "")}" required></div>
         <div class="field"><label for="a-pass">Heslo</label><input class="input" id="a-pass" name="pass" type="password" autocomplete="current-password" required></div>
         ${err}
         <button class="btn btn-primary btn-block" type="submit">Prihlásiť sa</button>
@@ -574,6 +574,17 @@ function fChips(k, label, opts, o = {}){
     ${o.extra || ""}${fErr(k)}</fieldset>`;
 }
 
+// registrácia: človek už má účet (podľa e-mailu alebo telefónu)
+function existsBox(F){
+  const x = F.exists, byMail = x.by === "email";
+  return `<section class="dupbox" role="alert" style="margin-top:0"><div class="row" style="gap:8px">${ico("user")}<b>Vyzerá to, že už u nás máš účet</b></div>
+    <p class="fs13" style="margin:6px 0 12px">${byMail ? `E-mail <b>${esc(F.data.email.trim())}</b> už má účet v aplikácii. Prihlás sa ním. Ak si nepamätáš heslo, nastav si nové.`
+      : `Telefónne číslo <b>${esc(F.data.phone)}</b> už patrí účtu${x.hint ? ` s e-mailom <b>${esc(x.hint)}</b>` : ""}. Prihlás sa ${x.hint ? "týmto e-mailom" : "e-mailom, ktorý si použil/a pri registrácii"}. Ak si nepamätáš heslo, nastav si nové.`}</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" data-a="regLogin" data-v="login">Prihlásiť sa</button><button class="btn btn-ghost btn-sm" data-a="regLogin" data-v="forgot">Zabudnuté heslo</button></div>
+    ${byMail ? "" : `<button class="linkbtn" style="margin-top:10px" data-a="regAnyway">Nie som to ja, pokračovať v registrácii</button>`}
+  </section>`;
+}
+
 function renderForm(){
   const F = S.form, d = F.data, i = F.step, last = i === STEPS.length - 1, reg = F.mode === "register";
   const heads = {register:"Registrácia dobrovoľníka", self:"Moje údaje", complete:"Doplň svoje údaje", "admin-new":"Nový dobrovoľník", "admin-edit":`Upraviť: ${esc(d.first)} ${esc(d.last)}`};
@@ -590,6 +601,7 @@ function renderForm(){
     ${fChips("age","Veková kategória",OPT.age,{req:1})}
     ${reg ? fText("pass","Heslo do aplikácie",{req:1, type:"password", ph:"Aspoň 8 znakov", ac:"new-password"}) : ""}`;
   if (i === 1) body = `
+    ${reg && F.known ? `<p class="note">Už ťa máme v evidencii. Po dokončení registrácie ťa prepojíme s tvojím doterajším profilom a účasťami.</p>` : ""}
     ${fChips("when","Kedy nám vieš pomáhať?",OPT.when,{req:1})}
     ${fChips("part","V tie dni môžeš skôr",OPT.part,{req:1})}
     ${fChips("freq","Ako často chceš byť oslovený/á?",OPT.freq,{req:1})}
@@ -616,6 +628,7 @@ function renderForm(){
       <div class="steps" aria-hidden="true">${STEPS.map((_, j) => `<i class="${j <= i ? "on" : ""}"></i>`).join("")}</div>
       <h1 style="font-size:28px">${heads[F.mode]}</h1>
     </div>
+    ${i === 0 && F.exists ? existsBox(F) : ""}
     <div class="stack-lg">${body}</div>
     <div class="formfoot">
       ${i === 0 && F.mode === "complete" ? `<button class="btn btn-ghost" data-a="logout">Odhlásiť</button>` : `<button class="btn btn-ghost" data-a="fback">${i === 0 ? (reg ? "Späť na prihlásenie" : "Zrušiť") : "Späť"}</button>`}
@@ -1206,7 +1219,16 @@ const A = {
     if (MULTI.includes(k)){ const a = F.data[k]; const i = a.indexOf(v); if (i >= 0) a.splice(i, 1); else a.push(v); }
     else F.data[k] = F.data[k] === v ? "" : v;
     delete F.err[k]; },
-  fnext: () => { if (validateStep(S.form.step)){ S.form.step++; toTop(); } else S.focusErr = true; },
+  fnext: async () => { const F = S.form; if (!validateStep(F.step)){ S.focusErr = true; return; }
+    if (F.mode === "register" && F.step === 0){
+      let r = null;
+      try { const { data, error } = await sb.rpc("registration_check", {p_email:F.data.email.trim(), p_phone:F.data.phone}); if (!error) r = data; } catch (e){}
+      F.known = r?.status === "profile";
+      if (r?.status === "account" && !(r.by === "phone" && F.phoneOk === F.data.phone)){ F.exists = r; toTop(); return; }
+    }
+    F.exists = null; F.step++; toTop(); },
+  regLogin: el => { const F = S.form; S.loginEmail = F.exists?.by === "email" ? F.data.email.trim() : ""; S.form = null; S.authErr = null; S.authMode = el.dataset.v || "login"; toTop(); },
+  regAnyway: () => { const F = S.form; F.phoneOk = F.data.phone; F.exists = null; F.step++; toTop(); },
   fback: () => { const F = S.form; if (F.step > 0){ F.step--; F.err = {}; toTop(); } else { if (F.mode === "register") S.authMode = "login"; S.form = null; } },
   fclose: () => { S.form = null; },
   fsave: () => { if (!validateStep(S.form.step)){ S.focusErr = true; return; } return commitForm(); },
