@@ -1,0 +1,44 @@
+# Fabrika 61 – aplikácia pre dobrovoľníkov
+
+Pokyny a kontext pre Claude. Odpovedaj po slovensky. Používateľ (Martin, OZ Fabrika Umenia) nie je programátor:
+vysvetľuj jednoducho, bez technického žargónu, a pred väčšími zmenami sa krátko opýtaj.
+
+## O čom to je
+Občianske združenie Fabrika Umenia robí kultúru v starej Baťovej fabrike č. 61 v Partizánskom.
+Aplikácia slúži ich dobrovoľníkom (~200 ľudí) a nahrádza CRM Raynet – všetka evidencia dobrovoľníkov je len tu.
+
+- **Šichta** = brigáda vo fabrike (upratovanie, opravy). **Podujatie** = koncert, výstava…; pomoc na podujatí sa tiež počíta.
+- **Úrovne** podľa počtu potvrdených účastí v aktuálnom roku: 3 / 5 / 7 / 9 (úroveň 1–4). Ročne sa nuluje, celkový počet sa vedie (+ `prior_count` = šichty z minulých rokov).
+- **Dobrovoľník mesiaca**: pri rovnosti vyhrávajú všetci.
+- **Benefity** od partnerov podľa úrovne. Voucher: dobrovoľník ukáže voucher, partner zadá 4-miestny PIN (bez schvaľovania adminom), po 3 chybných PIN-och zámok. Limit použití nastaviteľný pri každom benefite (zľavy opakovane, napr. Hvezdáreň/LAJF raz ročne); vyššia verzia benefitu v tej istej skupine (`group_key`) nahrádza nižšiu. Online benefity = zľavový kód + odkaz.
+- **Push notifikácie** (namiesto Wallet): predvolene zapnuté, dobrovoľník ich môže vypnúť. Pripomienka deň vopred o 16:00 (pg_cron), cielenie podľa foriem pomoci a dní, status „Bývalý“ nedostáva nič, notifikácia pri potvrdenej účasti a novej úrovni, pri úprave termínu len prihláseným. iPhone: len ak je app pridaná na plochu.
+- **Účasť** sa dá potvrdiť („Bol tu“/„Neprišiel“, ručné pridanie) až v deň termínu alebo po ňom – pri budúcich termínoch sú tlačidlá vyblednuté a neaktívne (kontroluje aj databáza).
+- **Registrácia**: vstupný formulár (4 kroky, GDPR text Fabrika Umenia). Pri registrácii sa existujúci profil spáruje podľa e-mailu, inak podľa telefónu (len ak sa zhoduje s práve jedným nepripojeným profilom).
+- **Duplicity**: v CRM štítok „Duplicita?“ a na karte dobrovoľníka tlačidlo „Zlúčiť do tohto profilu“ (RPC `admin_merge_volunteers`).
+- Dizajn: minimalistický (Apple/Tesla), logo FABRIKA 61 (rovnobežník), čierna/biela/žltá `#EAC51E`, svetlý aj tmavý režim.
+- Oslavnú animáciu (jazvečík) sme zvažovali, ale **nepridávame ju**.
+
+## Technika
+- Statická app bez build nástrojov: vanilla JS (ES modul), `src/*.js` sa spájajú v poradí názvov.
+  - `00-core.js` stav `S`, dáta `DB`, dátumy, ikony · `10-data.js` načítanie zo Supabase, push · `20-volunteer.js` pohľad dobrovoľníka, benefity, voucher · `30-form-crm.js` formulár, CRM, duplicity, export · `40-admin.js` administrácia · `50-actions.js` akcie `A`, render, boot.
+  - `styles.html` (CSS), `logo-symbols.html`, `public/` (service worker `sw.js`, manifest, ikony).
+- **Build:** `python3 build.py && rm -rf docs && cp -r dist docs && python3 demo/build-demo.py`
+  - `docs/` = to, čo beží naostro (GitHub Pages z `main` / `docs`). Bez skopírovania do `docs/` sa zmena neprejaví.
+  - `demo/index.html` = klikací prototyp s vymyslenými dátami (`demo/mock-demo.js`, falošný Supabase klient, PIN partnerov 1234). Zverejnený ako artefakt „Fabrika 61 Dobrovoľníci“ (slug `5656fd58-43af-4682-adff-68247015dba5`). Pri nových RPC doplň aj mock v `mock-demo.js`.
+  - Pred nasadením otestuj demo v Playwright (prihlásenie cez výber „Prihlásiť ako“).
+- **Supabase** (projekt `yvjqasfknlzquvoqcwni`, eu-west-1, free plán): Postgres 17, RLS, SECURITY DEFINER RPC, Storage (avatars, news), pg_cron + pg_net, Edge Function `send-push` (web-push, VAPID; cron volá s hlavičkou `x-cron-secret`).
+  - Migrácie v `supabase/migrations/` (001–009). Všetky sú už nasadené. Nové zmeny databázy = nový súbor `010_…sql`, nasadiť cez Supabase SQL editor alebo Management API (potrebuje Supabase token od Martina).
+  - Kľúčové funkcie: `handle_new_user` (registrácia/párovanie), `protect_volunteer` (dobrovoľník nemôže meniť rolu/stav/e-mail…), `redeem_voucher`, `month_leaders`, `term_counts`, `admin_delete_volunteer` (GDPR), `admin_merge_volunteers`, `check_attendance_date`, `ping`.
+- **GitHub Actions:** `keepalive.yml` (2× týždenne ping, aby sa free projekt neuspal), `backup.yml` (nedeľa, šifrovaný pg_dump ako artifact na 90 dní; secrets `SUPABASE_DB_PASSWORD`, `BACKUP_PASSPHRASE` má len Martin).
+- Auth: heslo, magic link, obnova hesla; e-mail confirmation je zatiaľ vypnutá (chýba vlastné SMTP).
+
+## Bezpečnosť
+- **Repozitár je verejný.** Nikdy doň nedávaj tokeny, heslá, PIN-y partnerov ani osobné údaje dobrovoľníkov. `config.json` obsahuje len verejný anon kľúč – to je v poriadku.
+- Skutočné údaje dobrovoľníkov nepatria do dema ani do artefaktov.
+- Supabase token (Management API) si vypýtaj od Martina, len keď treba meniť databázu, a nikam ho neukladaj do repozitára.
+
+## Otvorené / nápady
+- Vlastné SMTP cez Websupport → zapnúť potvrdenie e-mailu a slovenské šablóny e-mailov.
+- Vlastná subdoména (napr. dobrovolnici.fabrika61.sk), text zásad ochrany osobných údajov.
+- Epurshoes: chýba zľavový kód (zistí Martin).
+- Rozhodnutie o Supabase Pro (zatiaľ free + zálohy).
