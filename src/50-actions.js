@@ -192,6 +192,10 @@ const A = {
   copyEmails: () => { const r = sortedRows(); copyText(r.map(v => v.email).join(", "), `Skopírovaných ${r.length} e-mailových adries`); },
   copy: el => { copyText(el.dataset.v, "Skopírované"); },
   delTag: async el => { const v = vol(S.selVol), tags = v.tags.filter((_, i) => i !== +el.dataset.v); await saveAdminInfo(v, {tags}); },
+  mergeVol: async el => { const keep = vol(S.selVol), drop = vol(el.dataset.v);
+    must(await sb.rpc("admin_merge_volunteers", {p_keep:keep.id, p_drop:drop.id}));
+    if (S.scanVol === drop.id) S.scanVol = keep.id;
+    S.confirmDel = null; await refresh(); toast(`Profily zlúčené: ${keep.first} ${keep.last}`); },
   delVol: async el => { const v = vol(el.dataset.v);
     must(await sb.rpc("admin_delete_volunteer", {p:v.id}));
     if (S.scanVol === v.id) S.scanVol = null;

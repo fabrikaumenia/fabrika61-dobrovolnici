@@ -310,6 +310,9 @@ table.preview tbody tr{cursor:default}
 input:disabled{opacity:.6}
 @media (prefers-reduced-motion: reduce){ .busybar{animation:none;background:var(--accent)} }
 .btn.btn-off{background:var(--line);color:var(--faint);border:0;opacity:1;cursor:not-allowed}
+.dupbox{margin-top:16px;padding:14px;border-radius:14px;background:color-mix(in srgb,var(--warn) 9%,transparent);border:1px solid color-mix(in srgb,var(--warn) 30%,transparent)}
+.dupitem{padding:10px 0;border-top:1px solid var(--line)}
+.dupitem:first-of-type{border-top:0}
 .note{font-size:12.5px;color:var(--muted);border-left:2px solid var(--accent);padding:2px 0 2px 12px}
 </style>
 
@@ -373,6 +376,8 @@ const createClient = (() => {
   const v6 = V("ema", "Ema", "Vargová", {nick:"Emka", birthday:"26. 2.", city:"Veľké Uherce", phone:"0911 000 106", age_group:"19 – 25", avail_days:["Víkendy"], day_parts:["Večer"], contact_freq:["Raz za mesiac"], channels:["E-mail","Instagram"], help_forms:["Grafika","Sociálne siete / marketing"], hobbies:["Umenie a kultúra","Cestovanie"], sources:["Instagram"], prior_count:6, created_at:"2025-02-14T10:00:00Z"});
   const v7 = V("katarina", "Katarína", "Benková", {birthday:"5. 4.", city:"Partizánske", phone:"0911 000 110", age_group:"60 +", avail_days:["Pracovné dni"], day_parts:["Doobeda"], contact_freq:["Iba keď je urgentná potreba"], channels:["SMS"], help_forms:["Práca s ľuďmi","Finančne cez zbierky"], hobbies:["Vzdelávanie a osobný rozvoj"], sources:["Kamaráti, rodina, známi"], prior_count:11, status:"Neaktívny", origin:"Papierový formulár", created_at:"2023-05-18T10:00:00Z"});
   const vNew = mkVol({first_name:"Ivan", last_name:"Importovaný", email:"ivan@example.sk", gdpr_consent_at:null, status:"Nový", origin:"Raynet", created_at:dd(-3) + "T10:00:00Z"}); T.volunteers.push(vNew);
+  // ukážka duplicity: Jana sa znova zaregistrovala s iným e-mailom
+  T.volunteers.push(mkVol({first_name:"Jana", last_name:"Šimková", email:"jana.simkova@example.sk", phone:"0911000104", birthday:"8.1.", city:"Partizánske", status:"Nový", origin:"Aplikácia", created_at:dd(-1) + "T18:00:00Z"}));
   T.volunteer_admin.push({volunteer_id:v1.id, tags:["Fotí podujatia"], notes:"Spoľahlivá, vie zastrešiť šatňu."}, {volunteer_id:v3.id, tags:["Vlastné náradie"], notes:"Oslovovať na technické šichty."}, {volunteer_id:v5.id, tags:["Neplnoletý"], notes:"Pred prvou šichtou treba súhlas rodiča."});
 
   const tm = (kind, title, off, time, desc = "", cap = 10) => { const t = {id:uuid(), kind, title, date:dd(off), time_label:time, description:desc, capacity:cap, created_at:nowIso()}; T.terms.push(t); return t; };
@@ -454,6 +459,22 @@ const createClient = (() => {
       T.participations.filter(p => p.status === "confirmed" && String(dateOf(p)).startsWith(mm)).forEach(p => c[p.volunteer_id] = (c[p.volunteer_id] || 0) + 1);
       const max = Math.max(0, ...Object.values(c));
       return {data:Object.entries(c).filter(([, n]) => n === max && max > 0).map(([id, n]) => { const v = T.volunteers.find(x => x.id === id); return {volunteer_id:id, first_name:v.first_name, last_name:v.last_name, nick:v.nick, photo_url:v.photo_url, n}; }), error:null};
+    }
+    if (fn === "admin_merge_volunteers"){
+      const k = T.volunteers.find(v => v.id === a.p_keep), d = T.volunteers.find(v => v.id === a.p_drop);
+      if (k.user_id && d.user_id) return {data:null, error:{message:"Oba profily majú vlastné prihlásenie."}};
+      T.participations.filter(p => p.volunteer_id === d.id).forEach(p => { const dup = T.participations.find(x => x.volunteer_id === k.id && x.term_id && x.term_id === p.term_id);
+        if (dup){ if (p.status === "confirmed") dup.status = "confirmed"; p._del = 1; } else p.volunteer_id = k.id; });
+      T.participations = T.participations.filter(p => !p._del);
+      T.benefit_uses.forEach(u => { if (u.volunteer_id === d.id) u.volunteer_id = k.id; });
+      for (const [f, val] of Object.entries(d)) if (!["id","code","created_at","origin","status","role","user_id","email"].includes(f) && (k[f] == null || k[f] === "" || (Array.isArray(k[f]) && !k[f].length))) k[f] = val;
+      if (!k.user_id && d.user_id){ k.user_id = d.user_id; k.email = d.email; }
+      const note = `Zlúčené s profilom ${d.first_name} ${d.last_name} (${d.email}).`, ka = T.volunteer_admin.find(x => x.volunteer_id === k.id), da = T.volunteer_admin.find(x => x.volunteer_id === d.id);
+      if (ka){ ka.notes = [ka.notes, da?.notes, note].filter(Boolean).join("\n"); ka.tags = [...new Set([...(ka.tags || []), ...(da?.tags || [])])]; }
+      else T.volunteer_admin.push({volunteer_id:k.id, tags:da?.tags || [], notes:[da?.notes, note].filter(Boolean).join("\n")});
+      T.volunteer_admin = T.volunteer_admin.filter(x => x.volunteer_id !== d.id);
+      T.volunteers = T.volunteers.filter(v => v.id !== d.id);
+      return {data:{ok:true, id:k.id}, error:null};
     }
     if (fn === "admin_delete_volunteer"){ T.volunteers = T.volunteers.filter(v => v.id !== a.p); T.participations = T.participations.filter(p => p.volunteer_id !== a.p); T.benefit_uses = T.benefit_uses.filter(u => u.volunteer_id !== a.p); return {data:null, error:null}; }
     if (fn === "redeem_voucher"){
@@ -1229,7 +1250,7 @@ function aPeople(){
       ${th("name","Meno")}<th>Stav</th><th>Kontakt</th><th>Mesto · vek</th><th>Ako pomáha</th><th>Kedy</th>${th("year", YEAR, "n")}${th("total","Spolu","n")}${th("last","Posledná účasť","n")}
     </tr></thead><tbody>${rows.map(v => { const lp = lastPart(v.id);
       return `<tr class="${v.id === S.selVol ? "sel" : ""}" data-a="selVol" data-v="${v.id}" tabindex="0">
-        <td><div class="row" style="gap:10px">${avatar(v,"sm")}<div><div style="font-weight:500">${esc(v.first)} ${esc(v.last)}</div><div class="sub">${esc(v.nick || "")}${(v.tags || []).length ? `${v.nick ? " · " : ""}${esc(v.tags.join(", "))}` : ""}</div></div></div></td>
+        <td><div class="row" style="gap:10px">${avatar(v,"sm")}<div><div style="font-weight:500">${esc(v.first)} ${esc(v.last)}${dupsOf(v).length ? ` <span class="pill p-warn">Duplicita?</span>` : ""}</div><div class="sub">${esc(v.nick || "")}${(v.tags || []).length ? `${v.nick ? " · " : ""}${esc(v.tags.join(", "))}` : ""}</div></div></div></td>
         <td><span class="pill ${STATUS_PILL[v.status]}">${esc(v.status)}</span></td>
         <td><div style="white-space:nowrap">${esc(v.phone)}</div><div class="sub">${esc(v.email)}</div></td>
         <td><div>${esc(v.city)}</div><div class="sub">${esc(v.age)}</div></td>
@@ -1238,6 +1259,34 @@ function aPeople(){
         <td class="n">${yearCount(v.id)}</td><td class="n">${totalCount(v.id)}</td><td class="n">${lp ? fmtNum(lp) : "–"}</td></tr>`; }).join("") ||
       `<tr><td colspan="9" class="empty" style="cursor:default">Nikto nevyhovuje filtrom.</td></tr>`}</tbody></table></div>
   </div>`;
+}
+
+/* ---------- možné duplicity ---------- */
+const normName = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+const normPhone = p => { const d = String(p || "").replace(/\D/g, ""); return d.length >= 9 ? d.slice(-9) : ""; };
+function dupReasons(a, b){
+  const r = [], sameName = normName(a.first + " " + a.last) === normName(b.first + " " + b.last);
+  if (sameName) r.push("rovnaké meno");
+  if (normPhone(a.phone) && normPhone(a.phone) === normPhone(b.phone)) r.push("rovnaký telefón");
+  if (a.email && b.email && a.email.split("@")[0].toLowerCase() === b.email.split("@")[0].toLowerCase()) r.push("podobný e-mail");
+  const ba = bdayMonth(a), bb = bdayMonth(b);
+  if (r.length && ba && bb && ba.d === bb.d && ba.m === bb.m) r.push("rovnaké narodeniny");
+  return r;
+}
+const dupsOf = v => DB.vols.filter(o => o.id !== v.id).map(o => ({o, r:dupReasons(v, o)})).filter(x => x.r.length);
+function dupBox(v){
+  const list = dupsOf(v); if (!list.length) return "";
+  return `<section class="dupbox"><div class="row" style="gap:8px">${ico("people")}<b>Možná duplicita</b></div>
+    <p class="fs13 muted" style="margin:4px 0 10px">Tento profil sa podobá na ${list.length === 1 ? "ďalší profil" : "ďalšie profily"}. Ak ide o toho istého človeka, zlúč ich. Účasti, benefity, štítky a poznámky sa prenesú sem.</p>
+    ${list.map(({o, r}) => { const key = "merge:" + o.id, both = v.uid && o.uid;
+      return `<div class="dupitem"><div class="grow"><div style="font-weight:500">${esc(o.first)} ${esc(o.last)} <span class="pill ${STATUS_PILL[o.status]}">${esc(o.status)}</span></div>
+        <div class="muted fs13">${esc(o.email || "bez e-mailu")} · ${esc(o.phone || "bez telefónu")} · ${esc(o.origin)} · ${fmtNum(D(o.registered))} · ${totalCount(o.id)} ${pl(totalCount(o.id),"účasť","účasti","účastí")}</div>
+        <div class="fs13" style="color:var(--warn)">${esc(r.join(", "))}</div></div>
+        <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">${both ? `<span class="fs13 muted">Oba profily majú vlastné prihlásenie, nedajú sa zlúčiť.</span>`
+          : S.confirmDel === key ? `<span class="fs13" style="flex-basis:100%">Profil ${esc(o.first)} ${esc(o.last)} (${esc(o.email || "bez e-mailu")}) sa zlúči do tohto a zmaže sa. Prázdne údaje tu sa doplnia z neho. Nedá sa to vrátiť.</span>
+            <button class="btn btn-sm btn-primary" data-a="mergeVol" data-v="${o.id}">Zlúčiť</button><button class="btn btn-ghost btn-sm" data-a="cancelDel">Nechať</button>`
+          : `<button class="btn btn-ghost btn-sm" data-a="askDel" data-v="${key}">Zlúčiť do tohto profilu</button><button class="linkbtn" data-a="selVol" data-v="${o.id}">Otvoriť</button>`}</div></div>`; }).join("")}
+  </section>`;
 }
 
 function renderDrawer(){
@@ -1256,6 +1305,7 @@ function renderDrawer(){
       <select class="input" style="width:auto;height:38px" data-c="vstatus" aria-label="Stav">${OPT.status.map(s => `<option ${v.status === s ? "selected" : ""}>${s}</option>`).join("")}</select>
       <button class="btn btn-ghost btn-sm" data-a="editVol">Upraviť údaje</button>
     </div>
+    ${dupBox(v)}
     <div class="stats" style="margin-top:18px"><div><b class="num">${yearCount(v.id)}</b><span>Rok ${YEAR}</span></div><div><b class="num">${totalCount(v.id)}</b><span>Spolu</span></div><div><b class="num" style="font-size:18px;line-height:1.9">${lp ? fmtNum(lp) : "–"}</b><span>Posledná účasť</span></div></div>
 
     <section class="dsec"><h3>Kontakt</h3>
@@ -1792,6 +1842,10 @@ const A = {
   copyEmails: () => { const r = sortedRows(); copyText(r.map(v => v.email).join(", "), `Skopírovaných ${r.length} e-mailových adries`); },
   copy: el => { copyText(el.dataset.v, "Skopírované"); },
   delTag: async el => { const v = vol(S.selVol), tags = v.tags.filter((_, i) => i !== +el.dataset.v); await saveAdminInfo(v, {tags}); },
+  mergeVol: async el => { const keep = vol(S.selVol), drop = vol(el.dataset.v);
+    must(await sb.rpc("admin_merge_volunteers", {p_keep:keep.id, p_drop:drop.id}));
+    if (S.scanVol === drop.id) S.scanVol = keep.id;
+    S.confirmDel = null; await refresh(); toast(`Profily zlúčené: ${keep.first} ${keep.last}`); },
   delVol: async el => { const v = vol(el.dataset.v);
     must(await sb.rpc("admin_delete_volunteer", {p:v.id}));
     if (S.scanVol === v.id) S.scanVol = null;

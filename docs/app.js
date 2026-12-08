@@ -1,7 +1,7 @@
 /* Fabrika 61 – aplikácia pre dobrovoľníkov
    Jeden ES modul bez build kroku. Dáta sú v Supabase, stránka je statická. */
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
-import { CFG } from "./config.js?v=86330bdc";
+import { CFG } from "./config.js?v=f9279dec";
 
 const sb = createClient(CFG.supabaseUrl, CFG.supabaseKey, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "implicit" },
@@ -720,7 +720,7 @@ function aPeople(){
       ${th("name","Meno")}<th>Stav</th><th>Kontakt</th><th>Mesto · vek</th><th>Ako pomáha</th><th>Kedy</th>${th("year", YEAR, "n")}${th("total","Spolu","n")}${th("last","Posledná účasť","n")}
     </tr></thead><tbody>${rows.map(v => { const lp = lastPart(v.id);
       return `<tr class="${v.id === S.selVol ? "sel" : ""}" data-a="selVol" data-v="${v.id}" tabindex="0">
-        <td><div class="row" style="gap:10px">${avatar(v,"sm")}<div><div style="font-weight:500">${esc(v.first)} ${esc(v.last)}</div><div class="sub">${esc(v.nick || "")}${(v.tags || []).length ? `${v.nick ? " · " : ""}${esc(v.tags.join(", "))}` : ""}</div></div></div></td>
+        <td><div class="row" style="gap:10px">${avatar(v,"sm")}<div><div style="font-weight:500">${esc(v.first)} ${esc(v.last)}${dupsOf(v).length ? ` <span class="pill p-warn">Duplicita?</span>` : ""}</div><div class="sub">${esc(v.nick || "")}${(v.tags || []).length ? `${v.nick ? " · " : ""}${esc(v.tags.join(", "))}` : ""}</div></div></div></td>
         <td><span class="pill ${STATUS_PILL[v.status]}">${esc(v.status)}</span></td>
         <td><div style="white-space:nowrap">${esc(v.phone)}</div><div class="sub">${esc(v.email)}</div></td>
         <td><div>${esc(v.city)}</div><div class="sub">${esc(v.age)}</div></td>
@@ -729,6 +729,34 @@ function aPeople(){
         <td class="n">${yearCount(v.id)}</td><td class="n">${totalCount(v.id)}</td><td class="n">${lp ? fmtNum(lp) : "–"}</td></tr>`; }).join("") ||
       `<tr><td colspan="9" class="empty" style="cursor:default">Nikto nevyhovuje filtrom.</td></tr>`}</tbody></table></div>
   </div>`;
+}
+
+/* ---------- možné duplicity ---------- */
+const normName = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+const normPhone = p => { const d = String(p || "").replace(/\D/g, ""); return d.length >= 9 ? d.slice(-9) : ""; };
+function dupReasons(a, b){
+  const r = [], sameName = normName(a.first + " " + a.last) === normName(b.first + " " + b.last);
+  if (sameName) r.push("rovnaké meno");
+  if (normPhone(a.phone) && normPhone(a.phone) === normPhone(b.phone)) r.push("rovnaký telefón");
+  if (a.email && b.email && a.email.split("@")[0].toLowerCase() === b.email.split("@")[0].toLowerCase()) r.push("podobný e-mail");
+  const ba = bdayMonth(a), bb = bdayMonth(b);
+  if (r.length && ba && bb && ba.d === bb.d && ba.m === bb.m) r.push("rovnaké narodeniny");
+  return r;
+}
+const dupsOf = v => DB.vols.filter(o => o.id !== v.id).map(o => ({o, r:dupReasons(v, o)})).filter(x => x.r.length);
+function dupBox(v){
+  const list = dupsOf(v); if (!list.length) return "";
+  return `<section class="dupbox"><div class="row" style="gap:8px">${ico("people")}<b>Možná duplicita</b></div>
+    <p class="fs13 muted" style="margin:4px 0 10px">Tento profil sa podobá na ${list.length === 1 ? "ďalší profil" : "ďalšie profily"}. Ak ide o toho istého človeka, zlúč ich. Účasti, benefity, štítky a poznámky sa prenesú sem.</p>
+    ${list.map(({o, r}) => { const key = "merge:" + o.id, both = v.uid && o.uid;
+      return `<div class="dupitem"><div class="grow"><div style="font-weight:500">${esc(o.first)} ${esc(o.last)} <span class="pill ${STATUS_PILL[o.status]}">${esc(o.status)}</span></div>
+        <div class="muted fs13">${esc(o.email || "bez e-mailu")} · ${esc(o.phone || "bez telefónu")} · ${esc(o.origin)} · ${fmtNum(D(o.registered))} · ${totalCount(o.id)} ${pl(totalCount(o.id),"účasť","účasti","účastí")}</div>
+        <div class="fs13" style="color:var(--warn)">${esc(r.join(", "))}</div></div>
+        <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">${both ? `<span class="fs13 muted">Oba profily majú vlastné prihlásenie, nedajú sa zlúčiť.</span>`
+          : S.confirmDel === key ? `<span class="fs13" style="flex-basis:100%">Profil ${esc(o.first)} ${esc(o.last)} (${esc(o.email || "bez e-mailu")}) sa zlúči do tohto a zmaže sa. Prázdne údaje tu sa doplnia z neho. Nedá sa to vrátiť.</span>
+            <button class="btn btn-sm btn-primary" data-a="mergeVol" data-v="${o.id}">Zlúčiť</button><button class="btn btn-ghost btn-sm" data-a="cancelDel">Nechať</button>`
+          : `<button class="btn btn-ghost btn-sm" data-a="askDel" data-v="${key}">Zlúčiť do tohto profilu</button><button class="linkbtn" data-a="selVol" data-v="${o.id}">Otvoriť</button>`}</div></div>`; }).join("")}
+  </section>`;
 }
 
 function renderDrawer(){
@@ -747,6 +775,7 @@ function renderDrawer(){
       <select class="input" style="width:auto;height:38px" data-c="vstatus" aria-label="Stav">${OPT.status.map(s => `<option ${v.status === s ? "selected" : ""}>${s}</option>`).join("")}</select>
       <button class="btn btn-ghost btn-sm" data-a="editVol">Upraviť údaje</button>
     </div>
+    ${dupBox(v)}
     <div class="stats" style="margin-top:18px"><div><b class="num">${yearCount(v.id)}</b><span>Rok ${YEAR}</span></div><div><b class="num">${totalCount(v.id)}</b><span>Spolu</span></div><div><b class="num" style="font-size:18px;line-height:1.9">${lp ? fmtNum(lp) : "–"}</b><span>Posledná účasť</span></div></div>
 
     <section class="dsec"><h3>Kontakt</h3>
@@ -1282,6 +1311,10 @@ const A = {
   copyEmails: () => { const r = sortedRows(); copyText(r.map(v => v.email).join(", "), `Skopírovaných ${r.length} e-mailových adries`); },
   copy: el => { copyText(el.dataset.v, "Skopírované"); },
   delTag: async el => { const v = vol(S.selVol), tags = v.tags.filter((_, i) => i !== +el.dataset.v); await saveAdminInfo(v, {tags}); },
+  mergeVol: async el => { const keep = vol(S.selVol), drop = vol(el.dataset.v);
+    must(await sb.rpc("admin_merge_volunteers", {p_keep:keep.id, p_drop:drop.id}));
+    if (S.scanVol === drop.id) S.scanVol = keep.id;
+    S.confirmDel = null; await refresh(); toast(`Profily zlúčené: ${keep.first} ${keep.last}`); },
   delVol: async el => { const v = vol(el.dataset.v);
     must(await sb.rpc("admin_delete_volunteer", {p:v.id}));
     if (S.scanVol === v.id) S.scanVol = null;

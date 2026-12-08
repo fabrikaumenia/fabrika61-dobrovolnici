@@ -51,6 +51,8 @@ const createClient = (() => {
   const v6 = V("ema", "Ema", "Vargová", {nick:"Emka", birthday:"26. 2.", city:"Veľké Uherce", phone:"0911 000 106", age_group:"19 – 25", avail_days:["Víkendy"], day_parts:["Večer"], contact_freq:["Raz za mesiac"], channels:["E-mail","Instagram"], help_forms:["Grafika","Sociálne siete / marketing"], hobbies:["Umenie a kultúra","Cestovanie"], sources:["Instagram"], prior_count:6, created_at:"2025-02-14T10:00:00Z"});
   const v7 = V("katarina", "Katarína", "Benková", {birthday:"5. 4.", city:"Partizánske", phone:"0911 000 110", age_group:"60 +", avail_days:["Pracovné dni"], day_parts:["Doobeda"], contact_freq:["Iba keď je urgentná potreba"], channels:["SMS"], help_forms:["Práca s ľuďmi","Finančne cez zbierky"], hobbies:["Vzdelávanie a osobný rozvoj"], sources:["Kamaráti, rodina, známi"], prior_count:11, status:"Neaktívny", origin:"Papierový formulár", created_at:"2023-05-18T10:00:00Z"});
   const vNew = mkVol({first_name:"Ivan", last_name:"Importovaný", email:"ivan@example.sk", gdpr_consent_at:null, status:"Nový", origin:"Raynet", created_at:dd(-3) + "T10:00:00Z"}); T.volunteers.push(vNew);
+  // ukážka duplicity: Jana sa znova zaregistrovala s iným e-mailom
+  T.volunteers.push(mkVol({first_name:"Jana", last_name:"Šimková", email:"jana.simkova@example.sk", phone:"0911000104", birthday:"8.1.", city:"Partizánske", status:"Nový", origin:"Aplikácia", created_at:dd(-1) + "T18:00:00Z"}));
   T.volunteer_admin.push({volunteer_id:v1.id, tags:["Fotí podujatia"], notes:"Spoľahlivá, vie zastrešiť šatňu."}, {volunteer_id:v3.id, tags:["Vlastné náradie"], notes:"Oslovovať na technické šichty."}, {volunteer_id:v5.id, tags:["Neplnoletý"], notes:"Pred prvou šichtou treba súhlas rodiča."});
 
   const tm = (kind, title, off, time, desc = "", cap = 10) => { const t = {id:uuid(), kind, title, date:dd(off), time_label:time, description:desc, capacity:cap, created_at:nowIso()}; T.terms.push(t); return t; };
@@ -132,6 +134,22 @@ const createClient = (() => {
       T.participations.filter(p => p.status === "confirmed" && String(dateOf(p)).startsWith(mm)).forEach(p => c[p.volunteer_id] = (c[p.volunteer_id] || 0) + 1);
       const max = Math.max(0, ...Object.values(c));
       return {data:Object.entries(c).filter(([, n]) => n === max && max > 0).map(([id, n]) => { const v = T.volunteers.find(x => x.id === id); return {volunteer_id:id, first_name:v.first_name, last_name:v.last_name, nick:v.nick, photo_url:v.photo_url, n}; }), error:null};
+    }
+    if (fn === "admin_merge_volunteers"){
+      const k = T.volunteers.find(v => v.id === a.p_keep), d = T.volunteers.find(v => v.id === a.p_drop);
+      if (k.user_id && d.user_id) return {data:null, error:{message:"Oba profily majú vlastné prihlásenie."}};
+      T.participations.filter(p => p.volunteer_id === d.id).forEach(p => { const dup = T.participations.find(x => x.volunteer_id === k.id && x.term_id && x.term_id === p.term_id);
+        if (dup){ if (p.status === "confirmed") dup.status = "confirmed"; p._del = 1; } else p.volunteer_id = k.id; });
+      T.participations = T.participations.filter(p => !p._del);
+      T.benefit_uses.forEach(u => { if (u.volunteer_id === d.id) u.volunteer_id = k.id; });
+      for (const [f, val] of Object.entries(d)) if (!["id","code","created_at","origin","status","role","user_id","email"].includes(f) && (k[f] == null || k[f] === "" || (Array.isArray(k[f]) && !k[f].length))) k[f] = val;
+      if (!k.user_id && d.user_id){ k.user_id = d.user_id; k.email = d.email; }
+      const note = `Zlúčené s profilom ${d.first_name} ${d.last_name} (${d.email}).`, ka = T.volunteer_admin.find(x => x.volunteer_id === k.id), da = T.volunteer_admin.find(x => x.volunteer_id === d.id);
+      if (ka){ ka.notes = [ka.notes, da?.notes, note].filter(Boolean).join("\n"); ka.tags = [...new Set([...(ka.tags || []), ...(da?.tags || [])])]; }
+      else T.volunteer_admin.push({volunteer_id:k.id, tags:da?.tags || [], notes:[da?.notes, note].filter(Boolean).join("\n")});
+      T.volunteer_admin = T.volunteer_admin.filter(x => x.volunteer_id !== d.id);
+      T.volunteers = T.volunteers.filter(v => v.id !== d.id);
+      return {data:{ok:true, id:k.id}, error:null};
     }
     if (fn === "admin_delete_volunteer"){ T.volunteers = T.volunteers.filter(v => v.id !== a.p); T.participations = T.participations.filter(p => p.volunteer_id !== a.p); T.benefit_uses = T.benefit_uses.filter(u => u.volunteer_id !== a.p); return {data:null, error:null}; }
     if (fn === "redeem_voucher"){
