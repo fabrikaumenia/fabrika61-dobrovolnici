@@ -30,7 +30,8 @@ Aplikácia slúži ich dobrovoľníkom (~200 ľudí) a nahrádza CRM Raynet – 
   - Migrácie v `supabase/migrations/` (001–010). Všetky sú už nasadené. Nové zmeny databázy = nový súbor `011_…sql`, nasadiť cez Supabase SQL editor alebo Management API (potrebuje Supabase token od Martina).
   - Kľúčové funkcie: `handle_new_user` (registrácia/párovanie), `protect_volunteer` (dobrovoľník nemôže meniť rolu/stav/e-mail…), `redeem_voucher`, `month_leaders`, `term_counts`, `admin_delete_volunteer` (GDPR), `admin_merge_volunteers`, `registration_check`, `check_attendance_date`, `ping`.
 - **GitHub Actions:** `keepalive.yml` (2× týždenne ping, aby sa free projekt neuspal), `backup.yml` (nedeľa, šifrovaný pg_dump ako artifact na 90 dní; secrets `SUPABASE_DB_PASSWORD`, `BACKUP_PASSPHRASE` má len Martin).
-- Auth: heslo, magic link, obnova hesla; e-mail confirmation je zatiaľ vypnutá (chýba vlastné SMTP).
+- Auth: heslo, magic link, obnova hesla. E-maily idú cez vlastné SMTP Websupport (`dobrovolnici@fabrikaumenia.sk`, smtp.m1.websupport.sk:465; vo Websupporte musí byť pri schránke povolené prihlásenie z **Írska**, inak chyba 535). Šablóny e-mailov sú slovenské, s logom `public/email-logo.png` (načítava sa z GitHub Pages). Limit 30 e-mailov/hod. E-mail confirmation je zatiaľ vypnutá.
+  - Odkaz na obnovu hesla: `#…type=recovery` sa zachytí pri štarte (`50-actions.js`) → obrazovka „Nové heslo“; `enterApp` vtedy neprepína obrazovku.
 
 ## Bezpečnosť
 - **Repozitár je verejný.** Nikdy doň nedávaj tokeny, heslá, PIN-y partnerov ani osobné údaje dobrovoľníkov. `config.json` obsahuje len verejný anon kľúč – to je v poriadku.
@@ -38,7 +39,7 @@ Aplikácia slúži ich dobrovoľníkom (~200 ľudí) a nahrádza CRM Raynet – 
 - Supabase token (Management API) si vypýtaj od Martina, len keď treba meniť databázu, a nikam ho neukladaj do repozitára.
 
 ## Otvorené / nápady
-- Vlastné SMTP cez Websupport → zapnúť potvrdenie e-mailu a slovenské šablóny e-mailov.
+- Zvážiť zapnutie potvrdenia e-mailu pri registrácii (SMTP aj slovenské šablóny už fungujú).
 - Vlastná subdoména (napr. dobrovolnici.fabrika61.sk), text zásad ochrany osobných údajov.
 - Epurshoes: chýba zľavový kód (zistí Martin).
 - Rozhodnutie o Supabase Pro (zatiaľ free + zálohy).
