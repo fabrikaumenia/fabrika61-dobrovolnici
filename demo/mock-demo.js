@@ -178,7 +178,12 @@ const createClient = (() => {
   };
   const auth = {
     getUser: async () => ({data:{user:session?.user || null}}),
-    onAuthStateChange: f => { subs.push(f); setTimeout(() => f("INITIAL_SESSION", session), 0); return {data:{subscription:{unsubscribe(){}}}}; },
+    onAuthStateChange: f => { subs.push(f);
+      // ako skutočný Supabase pri odkaze na obnovu hesla: najprv INITIAL_SESSION s reláciou, potom PASSWORD_RECOVERY
+      const rec = /type=recovery/.test(location.hash) && !session;
+      if (rec){ session = {user:userOf(T.volunteers.find(v => v.user_id).user_id)}; history.replaceState(null, "", location.pathname); }
+      setTimeout(() => { f("INITIAL_SESSION", session); if (rec) setTimeout(() => f("PASSWORD_RECOVERY", session), 5); }, 0);
+      return {data:{subscription:{unsubscribe(){}}}}; },
     signInWithPassword: async ({email}) => { const v = T.volunteers.find(x => x.email === email && x.user_id); if (!v) return {error:{message:"Invalid login credentials"}}; session = {user:userOf(v.user_id)}; emit("SIGNED_IN"); return {data:{session}, error:null}; },
     signUp: async ({email, options}) => { if (T.volunteers.some(v => v.email === email)) return {error:{message:"User already registered"}};
       const m = {...options.data}, uid = "u-" + uuid(), g = m.gdpr; delete m.gdpr;

@@ -364,10 +364,20 @@ async function enterApp(){
   S.me = m.id; S.isAdmin = m.role === "admin";
   await refresh();
   await swReady; await autoPush();
+  if (S.authMode === "newpass") return;
   if (S.screen !== "vol" && S.screen !== "admin") S.screen = S.isAdmin && location.hash === "#admin" ? "admin" : "vol";
   if (!me().gdprAt) openForm("complete", S.me);
 }
 
+// odkaz z e-mailu: obnova hesla alebo neplatný/expirovaný odkaz (zistíme skôr, než Supabase adresu vyčistí)
+{
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get("type") === "recovery"){ S.screen = "auth"; S.authMode = "newpass"; }
+  else if (h.get("error_code") || h.get("error")){
+    S.authErr = /expired/i.test(h.get("error_code") + h.get("error_description")) ? "Odkaz z e-mailu už neplatí alebo bol použitý. Požiadaj o nový." : "Odkaz z e-mailu sa nepodarilo použiť. Skús to znova.";
+    history.replaceState(null, "", location.pathname + location.search);
+  }
+}
 let booted = false;
 sb.auth.onAuthStateChange((event, session) => {
   if (event === "PASSWORD_RECOVERY"){ S.screen = "auth"; S.authMode = "newpass"; render(); return; }

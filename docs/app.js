@@ -1,7 +1,7 @@
 /* Fabrika 61 – aplikácia pre dobrovoľníkov
    Jeden ES modul bez build kroku. Dáta sú v Supabase, stránka je statická. */
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
-import { CFG } from "./config.js?v=25bd1381";
+import { CFG } from "./config.js?v=32380174";
 
 const sb = createClient(CFG.supabaseUrl, CFG.supabaseKey, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "implicit" },
@@ -202,6 +202,8 @@ function errText(e){
   if (/Email not confirmed/i.test(m)) return "E-mail ešte nie je potvrdený. Klikni na odkaz, ktorý sme ti poslali.";
   if (/rate limit|too many/i.test(m)) return "Príliš veľa pokusov. Skús to o pár minút.";
   if (/Error sending .*email|sending (recovery|magic link|confirmation)/i.test(m)) return "E-mail sa nepodarilo odoslať. Skús to neskôr alebo nám napíš na dobrovolnici@fabrikaumenia.sk.";
+  if (/session missing|session_not_found|refresh token/i.test(m)) return "Odkaz z e-mailu už neplatí. Požiadaj o nové heslo znova.";
+  if (/should be different from the old/i.test(m)) return "Nové heslo musí byť iné ako to staré.";
   if (/Password should be/i.test(m)) return "Heslo musí mať aspoň 8 znakov.";
   if (/Failed to fetch|NetworkError|network/i.test(m)) return "Chýba pripojenie na internet. Skús to znova.";
   if (/duplicate key/i.test(m)) return "Taký záznam už existuje.";
@@ -1497,10 +1499,20 @@ async function enterApp(){
   S.me = m.id; S.isAdmin = m.role === "admin";
   await refresh();
   await swReady; await autoPush();
+  if (S.authMode === "newpass") return;
   if (S.screen !== "vol" && S.screen !== "admin") S.screen = S.isAdmin && location.hash === "#admin" ? "admin" : "vol";
   if (!me().gdprAt) openForm("complete", S.me);
 }
 
+// odkaz z e-mailu: obnova hesla alebo neplatný/expirovaný odkaz (zistíme skôr, než Supabase adresu vyčistí)
+{
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get("type") === "recovery"){ S.screen = "auth"; S.authMode = "newpass"; }
+  else if (h.get("error_code") || h.get("error")){
+    S.authErr = /expired/i.test(h.get("error_code") + h.get("error_description")) ? "Odkaz z e-mailu už neplatí alebo bol použitý. Požiadaj o nový." : "Odkaz z e-mailu sa nepodarilo použiť. Skús to znova.";
+    history.replaceState(null, "", location.pathname + location.search);
+  }
+}
 let booted = false;
 sb.auth.onAuthStateChange((event, session) => {
   if (event === "PASSWORD_RECOVERY"){ S.screen = "auth"; S.authMode = "newpass"; render(); return; }
