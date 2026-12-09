@@ -10,7 +10,7 @@ def patch(a, b):
 patch("async function enablePush(){", "async function enablePush(){\n  if (window.__DEMO){ S.pushOn = true; S.pushAsk = false; vol(S.me).pushEnabled = true; return; }")
 patch("async function autoPush(){", "async function autoPush(){\n  if (window.__DEMO){ S.pushAsk = !S.pushOn; return; }")
 patch("async function disablePush(){", "async function disablePush(){\n  if (window.__DEMO){ S.pushOn = false; vol(S.me).pushEnabled = false; return; }")
-patch("downloadXlsx: () => downloadXlsx(),", 'downloadXlsx: () => { toast("V ukážke sa súbor nesťahuje. Skutočná aplikácia stiahne .xlsx."); },')
+patch("async function downloadXlsx(t, sheet, file){", 'async function downloadXlsx(t, sheet, file){\n  if (window.__DEMO){ toast("V ukážke sa súbor nesťahuje. Skutočná aplikácia stiahne .xlsx."); return; }')
 patch("async function startScan(){", 'async function startScan(){\n  if (window.__DEMO){ toast("V ukážke kamera nebeží. Vyber dobrovoľníka ručne."); return; }')
 mock = (ROOT / "demo" / "mock-demo.js").read_text()
 head = (ROOT / "styles.html").read_text().replace("<title>Fabrika 61 – Dobrovoľníci</title>", "<title>Fabrika 61 Dobrovoľníci</title>")

@@ -13,8 +13,8 @@ function vFromRow(r){
   return v;
 }
 const toRow = d => Object.fromEntries(FORM_MAP.map(([a, b]) => [b, ARR_FIELDS.has(a) ? (d[a] || []) : a === "photoOk" ? !!d[a] : (String(d[a] ?? "").trim() || (a === "last" ? "" : null))]));
-const tFromRow = r => ({id:r.id, type:r.kind, title:r.title, date:r.date, time:r.time_label, desc:r.description, cap:r.capacity});
-const pFromRow = r => ({id:r.id, vId:r.volunteer_id, termId:r.term_id, label:r.label, date:r.date, status:r.status, source:r.source});
+const tFromRow = r => ({id:r.id, type:r.kind, title:r.title, date:r.date, time:r.time_label, desc:r.description, cap:r.capacity, benefit:r.benefit !== false, hours:r.hours == null ? null : +r.hours});
+const pFromRow = r => ({id:r.id, vId:r.volunteer_id, termId:r.term_id, label:r.label, date:r.date, status:r.status, source:r.source, hours:r.hours == null ? null : +r.hours});
 const uFromRow = r => ({id:r.id, vId:r.volunteer_id, bId:r.benefit_id, pid:r.partner_id, at:r.used_at.slice(0, 10), time:new Date(r.used_at).toTimeString().slice(0, 5), year:r.year});
 const nFromRow = r => ({id:r.id, kind:r.kind, title:r.title, body:r.body, date:r.created_at.slice(0, 10), photos:r.photos || [], termId:r.term_id});
 

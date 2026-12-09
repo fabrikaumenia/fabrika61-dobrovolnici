@@ -13,6 +13,7 @@ function render(keepScroll = true){
   else main = renderVol();
   let sheet = "";
   if (S.screen === "vol" && S.voucher) sheet = renderVoucher();
+  else if (S.screen === "vol" && S.termOpen && term(S.termOpen)) sheet = renderTermV();
   else if (S.form && S.form.mode !== "register") sheet = `<div class="sheet" role="dialog" aria-modal="true"><div class="wrap" style="max-width:640px;padding-block:20px 0">${renderForm()}</div></div>`;
   else if (S.screen === "admin" && S.exportOpen) sheet = renderExport();
   else if (S.screen === "admin" && S.atab === "people" && S.selVol && vol(S.selVol)) sheet = renderDrawer();
@@ -105,6 +106,12 @@ const A = {
   // volunteer
   vtab: el => { S.vtab = el.dataset.v; toTop(); },
   termView: el => { S.termView = el.dataset.v; },
+  termLayout: el => { S.termLayout = el.dataset.v; S.termView = "upcoming"; try { localStorage.setItem("f61-term-layout", S.termLayout); } catch (e){} },
+  calNav: el => { const b = S.calMonth ? D(S.calMonth) : new Date(TODAY.getFullYear(), TODAY.getMonth(), 1); S.calMonth = iso(new Date(b.getFullYear(), b.getMonth() + +el.dataset.v, 1)); S.calDay = null; },
+  calDay: el => { S.calDay = el.dataset.v && el.dataset.v !== S.calDay ? el.dataset.v : null; },
+  openTermV: el => { S.termOpen = el.dataset.v; toTop(); },
+  closeTermV: () => { S.termOpen = null; },
+  homeMore: el => { S.homeMore[el.dataset.v] = !S.homeMore[el.dataset.v]; },
   termFilter: el => { S.termFilter = el.dataset.v; },
   gotoTerm: el => { S.vtab = "terms"; S.termView = "upcoming"; S.termFilter = "all"; render(); document.getElementById("term-" + el.dataset.v)?.scrollIntoView({block:"center"}); return "skip"; },
   rsvp: async el => { const t = term(el.dataset.v);
@@ -150,6 +157,10 @@ const A = {
   cancelEditTerm: () => { S.editTerm = null; S.newTermType = "shift"; S.formReset = true; },
   newsKind: el => { S.newsKind = el.dataset.v; },
   openTerm: el => { S.openTerm = S.openTerm === el.dataset.v ? null : el.dataset.v; S.confirmDel = null; },
+  openTermA: el => { S.atab = "terms"; S.openTerm = el.dataset.v; render(); document.querySelector(`[data-a="openTerm"][data-v="${el.dataset.v}"]`)?.scrollIntoView({block:"center"}); return "skip"; },
+  st: el => { S.st[el.dataset.k] = el.dataset.v; },
+  statsXlsx: () => downloadXlsx(statsTable(), "Štatistiky", `fabrika61-statistiky-${S.st.by === "people" ? "ludia" : "terminy"}-${TODAY_ISO}.xlsx`),
+  statsCopy: () => { const t = statsTable(); copyText(toTSV(t), `Skopírovaných ${t.rows.length} riadkov. Vlož ich do Excelu cez Ctrl+V.`); },
 
   // scanner & attendance
   startScan: () => { S.scanVol = null; render(); startScan(); return "skip"; },
@@ -158,15 +169,15 @@ const A = {
     if (p) must(await sb.from("participations").update({status:"confirmed", source:p.source === "app" ? "app" : "qr", decided_at:new Date().toISOString()}).eq("id", p.id));
     else must(await sb.from("participations").insert({volunteer_id:S.scanVol, term_id:S.scanTerm, status:"confirmed", source:"qr", decided_at:new Date().toISOString()}));
     await refresh(); toast(`Účasť započítaná. ${vol(S.scanVol).first} má ${sichty(yearCount(S.scanVol))} tento rok.`);
-    notifyConfirm(S.scanVol, term(S.scanTerm)?.title, before); },
+    notifyConfirm(S.scanVol, term(S.scanTerm)?.title, before, term(S.scanTerm)?.benefit === false); },
   attConfirm: async el => { const p = DB.parts.find(x => x.id === el.dataset.v), before = yearCount(p.vId);
     must(await sb.from("participations").update({status:"confirmed", decided_at:new Date().toISOString()}).eq("id", p.id)); await refresh();
-    notifyConfirm(p.vId, term(p.termId)?.title, before); },
+    notifyConfirm(p.vId, term(p.termId)?.title, before, term(p.termId)?.benefit === false); },
   attCancel: async el => { must(await sb.from("participations").update({status:"cancelled", decided_at:new Date().toISOString()}).eq("id", el.dataset.v)); await refresh(); },
   attReset: async el => { must(await sb.from("participations").update({status:"rsvp", decided_at:null}).eq("id", el.dataset.v)); await refresh(); },
   attAdd: async el => { const sel = document.getElementById("add-" + el.dataset.v); if (!sel) return; const before = yearCount(sel.value);
     must(await sb.from("participations").insert({volunteer_id:sel.value, term_id:el.dataset.v, status:"confirmed", source:"manual", decided_at:new Date().toISOString()}));
-    await refresh(); toast(`${vol(sel.value).first} pridaný ako účastník`); notifyConfirm(sel.value, term(el.dataset.v)?.title, before); },
+    await refresh(); toast(`${vol(sel.value).first} pridaný ako účastník`); notifyConfirm(sel.value, term(el.dataset.v)?.title, before, term(el.dataset.v)?.benefit === false); },
   delTerm: async el => { const t = term(el.dataset.v); must(await sb.from("terms").delete().eq("id", t.id)); S.confirmDel = null; await refresh(); toast(`Termín „${t.title}“ zmazaný`); },
   delPart: async el => { must(await sb.from("participations").delete().eq("id", el.dataset.v)); S.confirmDel = null; await refresh(); toast("Záznam zmazaný"); },
   delNews: async el => { must(await sb.from("news").delete().eq("id", el.dataset.v)); S.confirmDel = null; await refresh(); toast("Príspevok zmazaný"); },
@@ -196,7 +207,7 @@ const A = {
   closeExport: () => { S.exportOpen = false; S.copyText = null; },
   exportKind: el => { S.exportKind = el.dataset.v; },
   expPreset: el => { S.exportCols = new Set(EXP.filter(c => el.dataset.v === "all" || c[3]).map(c => c[0])); },
-  downloadXlsx: () => downloadXlsx(),
+  downloadXlsx: () => downloadXlsx(exportTable(), S.exportKind === "vols" ? "Dobrovoľníci" : "Účasť", `fabrika61-${S.exportKind === "vols" ? "dobrovolnici" : "ucast"}-${TODAY_ISO}.xlsx`),
   copyExport: () => { const t = exportTable(); copyText(toTSV(t), `Skopírovaných ${t.rows.length} riadkov. Vlož ich do Excelu cez Ctrl+V.`); },
   copyEmails: () => { const r = sortedRows(); copyText(r.map(v => v.email).join(", "), `Skopírovaných ${r.length} e-mailových adries`); },
   copy: el => { copyText(el.dataset.v, "Skopírované"); },
@@ -211,10 +222,13 @@ const A = {
     S.selVol = null; S.confirmDel = null; await refresh(); toast(`Údaje o ${v.first} ${v.last} sú vymazané`); },
 };
 
-async function notifyConfirm(vId, title, before){
+async function notifyConfirm(vId, title, before, outsideBenefit = false){
   try {
     const after = yearCount(vId), tb = tierOf(before), ta = tierOf(after);
-    if (after <= before) return;
+    if (after <= before){
+      if (outsideBenefit) await sendPush(`Účasť potvrdená: ${title || "termín"}`, "Ďakujeme za pomoc! Tento termín sa nepočíta do benefitov.", {to:[vId], kind:"confirm"});
+      return;
+    }
     const up = ta > tb;
     await sendPush(up ? `Odomkla sa ti úroveň ${ta}!` : `Účasť potvrdená: ${title || "šichta"}`,
       up ? `Máš ${sichty(after)} tento rok. Pozri si nové benefity v aplikácii.` : `Máš ${sichty(after)} tento rok. Ďakujeme!`, {to:[vId], kind:"confirm"});
@@ -257,6 +271,9 @@ document.addEventListener("change", e => {
     await refresh(); toast("Fotka uložená");
   }));
   if (c === "draftPhotos") return readFiles(el.files, a => { S.draftPhotos = S.draftPhotos.concat(a).slice(0, 8); render(); });
+  if (c === "st"){ S.st[el.dataset.k] = el.value; }
+  if (c === "phours") return run(async () => { const v = String(el.value).replace(",", ".").trim(), h = v === "" ? null : Math.max(0, Math.min(48, parseFloat(v)));
+    must(await sb.from("participations").update({hours:Number.isNaN(h) ? null : h}).eq("id", el.dataset.v)); await refresh(); toast(h == null || Number.isNaN(h) ? "Hodiny podľa termínu" : `Uložené: ${fmtH(h)}`); });
   if (c === "scanVol"){ S.scanVol = el.value || null; }
   if (c === "scanTerm"){ S.scanTerm = el.value; }
   if (c === "flt"){ S.flt[el.dataset.k] = el.value; }
@@ -292,6 +309,9 @@ document.addEventListener("submit", e => {
     S.formReset = true;
   });
 });
+const numH = s => { const v = parseFloat(String(s ?? "").replace(",", ".")); return Number.isFinite(v) && v >= 0 ? Math.min(48, v) : null; };
+// hodiny: zadané ručne, inak vypočítané z času („9:00 – 13:00“ → 4 h)
+const termExtra = fd => ({hours:numH(fd.hours) ?? hoursFromLabel(fd.time), benefit:!!fd.benefit});
 async function handleSubmit(kind, fd, f){
   {
     if (kind === "login"){
@@ -310,14 +330,14 @@ async function handleSubmit(kind, fd, f){
       S.authMode = "login"; await enterApp(); toast("Heslo zmenené");
     }
     if (kind === "newTerm"){
-      const row = must(await sb.from("terms").insert({kind:S.newTermType, title:fd.title.trim(), date:fd.date, time_label:fd.time.trim(), description:fd.desc.trim(), capacity:parseInt(fd.cap, 10) || 10, created_by:S.me}).select().single());
+      const row = must(await sb.from("terms").insert({kind:S.newTermType, title:fd.title.trim(), date:fd.date, time_label:fd.time.trim(), description:fd.desc.trim(), capacity:parseInt(fd.cap, 10) || 10, created_by:S.me, ...termExtra(fd)}).select().single());
       S.openTerm = row.id; f.reset(); await refresh();
       if (fd.push){ const n = await sendPush((row.kind === "shift" ? "Nová šichta: " : "Nové podujatie: ") + row.title, `${fmtShort(D(row.date))} · ${row.time_label}. Prihlás sa v aplikácii.`, targetOpts("term")); S.tgt = {mode:"all", help:[], when:[]}; toast(`Zverejnené. Upozornenie odišlo na ${n} ${pl(n,"zariadenie","zariadenia","zariadení")}.`); }
       else toast("Termín zverejnený");
     }
     if (kind === "editTerm"){
       const id = S.editTerm, people = [...new Set(signedList(term(id)).map(p => p.vId))];
-      must(await sb.from("terms").update({kind:S.newTermType, title:fd.title.trim(), date:fd.date, time_label:fd.time.trim(), description:fd.desc.trim(), capacity:parseInt(fd.cap, 10) || 10}).eq("id", id));
+      must(await sb.from("terms").update({kind:S.newTermType, title:fd.title.trim(), date:fd.date, time_label:fd.time.trim(), description:fd.desc.trim(), capacity:parseInt(fd.cap, 10) || 10, ...termExtra(fd)}).eq("id", id));
       S.editTerm = null; S.newTermType = "shift"; S.openTerm = id; await refresh();
       if (fd.notify && people.length){ const n = await sendPush(`Zmena: ${fd.title.trim()}`, `${fmtShort(D(fd.date))} · ${fd.time.trim()}. Pozri si podrobnosti v aplikácii.`, {to:people, kind:"term-change"}); toast(`Zmeny uložené. Upozornenie odišlo na ${n} ${pl(n,"zariadenie","zariadenia","zariadení")}.`); }
       else toast("Zmeny uložené");
@@ -348,7 +368,7 @@ async function handleSubmit(kind, fd, f){
     if (kind === "addTag"){ const v = vol(S.selVol), t = fd.tag.trim(); if (t && !v.tags.includes(t)) await saveAdminInfo(v, {tags:[...v.tags, t]}); }
     if (kind === "manualPart"){
       const before = yearCount(S.selVol);
-      must(await sb.from("participations").insert({volunteer_id:S.selVol, term_id:null, label:fd.label.trim(), date:fd.date, status:"confirmed", source:"manual", decided_at:new Date().toISOString()}));
+      must(await sb.from("participations").insert({volunteer_id:S.selVol, term_id:null, label:fd.label.trim(), date:fd.date, status:"confirmed", source:"manual", decided_at:new Date().toISOString(), hours:numH(fd.hours)}));
       await refresh(); toast("Účasť pridaná"); notifyConfirm(S.selVol, fd.label.trim(), before);
     }
   }

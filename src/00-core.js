@@ -25,6 +25,10 @@ const pl = (n, one, few, many) => n === 1 ? one : (n >= 2 && n <= 4 ? few : many
 const sichty = n => `${n} ${pl(n,"šichta","šichty","šichiet")}`;
 const initials = v => ((v.first || "")[0] || "") + ((v.last || "")[0] || "");
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const MONTHS_FULL = ["január","február","marec","apríl","máj","jún","júl","august","september","október","november","december"];
+const fmtH = h => { const x = Math.round((+h || 0) * 10) / 10; return String(x).replace(".", ",") + " h"; };
+// „9:00 – 13:00“ → 4, cez polnoc „19:00 – 2:00“ → 7
+const hoursFromLabel = s => { const m = /(\d{1,2})[:.](\d{2})\D+(\d{1,2})[:.](\d{2})/.exec(s || ""); if (!m) return null; let d = (+m[3] * 60 + +m[4]) - (+m[1] * 60 + +m[2]); if (d <= 0) d += 1440; return d > 0 && d <= 1440 ? Math.round(d / 6) / 10 : null; };
 
 const I = {
   home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
@@ -43,6 +47,10 @@ const I = {
   people:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c1.8.7 3 2.6 3.5 5.5"/>',
   news:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7 9h10M7 13h10M7 17h6"/>',
   bell:'<path d="M6 16v-5a6 6 0 1 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
+  list:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
+  chevl:'<path d="m15 6-6 6 6 6"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   shield:'<path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"/>',
 };
 const ico = (n, cls = "ico") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
@@ -57,5 +65,7 @@ const S = {
   scanVol:null, scanTerm:null, newsKind:"info", newTermType:"shift", draftPhotos:[],
   pushOn:false, pushAsk:false, pushIosHint:false, toast:null, busy:0, tgt:{mode:"all", help:[], when:[]},
   form:null, flt:null, sort:{k:"year", dir:-1}, showFilters:false, exportOpen:false, exportKind:"vols", exportCols:null, copyText:null,
+  termLayout:(() => { try { return localStorage.getItem("f61-term-layout") || "list"; } catch (e){ return "list"; } })(), calMonth:null, calDay:null, termOpen:null, homeMore:{},
+  st:{period:"year", from:"", to:"", type:"all", benefit:"all", by:"terms"},
   voucher:null, pin:"", pinErr:null, lockUntil:{}, justUsed:null, showPins:{}, editPin:null, editTerm:null, editBenefit:null,
 };

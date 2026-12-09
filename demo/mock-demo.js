@@ -55,17 +55,20 @@ const createClient = (() => {
   T.volunteers.push(mkVol({first_name:"Jana", last_name:"Šimková", email:"jana.simkova@example.sk", phone:"0911000104", birthday:"8.1.", city:"Partizánske", status:"Nový", origin:"Aplikácia", created_at:dd(-1) + "T18:00:00Z"}));
   T.volunteer_admin.push({volunteer_id:v1.id, tags:["Fotí podujatia"], notes:"Spoľahlivá, vie zastrešiť šatňu."}, {volunteer_id:v3.id, tags:["Vlastné náradie"], notes:"Oslovovať na technické šichty."}, {volunteer_id:v5.id, tags:["Neplnoletý"], notes:"Pred prvou šichtou treba súhlas rodiča."});
 
-  const tm = (kind, title, off, time, desc = "", cap = 10) => { const t = {id:uuid(), kind, title, date:dd(off), time_label:time, description:desc, capacity:cap, created_at:nowIso()}; T.terms.push(t); return t; };
-  const past = [tm("shift","Jarné upratovanie dvora",-200,"9:00 – 13:00"), tm("shift","Vypratávanie skladu",-150,"9:00 – 14:00"), tm("event","Koncert na nádvorí",-90,"17:00 – 23:00","Bar a vstup",6),
+  const hrs = s => { const m = /(\d{1,2})[:.](\d{2})\D+(\d{1,2})[:.](\d{2})/.exec(s || ""); if (!m) return null; let d = (+m[3] * 60 + +m[4]) - (+m[1] * 60 + +m[2]); if (d <= 0) d += 1440; return Math.round(d / 6) / 10; };
+  const tm = (kind, title, off, time, desc = "", cap = 10, benefit = true) => { const t = {id:uuid(), kind, title, date:dd(off), time_label:time, description:desc, capacity:cap, benefit, hours:hrs(time), created_at:nowIso()}; T.terms.push(t); return t; };
+  const past = [tm("shift","Jarné upratovanie dvora",-200,"9:00 – 13:00"), tm("shift","Vypratávanie skladu",-150,"9:00 – 14:00"), tm("event","Koncert na nádvorí",-90,"17:00 – 23:00","Bar a vstup",6,false),
     tm("shift","Oprava okien v hale B",-40,"9:00 – 14:00"), tm("event","Vernisáž: Fabrika vo fotografii",-16,"18:00 – 22:00","Šatňa a občerstvenie",4),
     tm("shift","Maľovanie veľkej haly",-9,"9:00 – 15:00","",12), tm("shift","Zateplenie dielne",-2,"9:00 – 14:00","",8)];
   const up = [tm("shift","Zazimovanie dvora",3,"9:00 – 13:00","Odpratávame lístie, zakrývame lavičky a záhony. Teplý čaj zabezpečíme.",12),
     tm("event","Mikulášsky trh vo Fabrike",10,"10:00 – 18:00","Hľadáme ľudí na stánky, šatňu a detský kútik.",10),
-    tm("shift","Upratovanie veľkej haly",17,"9:00 – 14:00","Príprava haly na koncert.",10), tm("event","Vianočný koncert",23,"18:00 – 23:00","Bar, vstup a šatňa.",8)];
-  const P = (v, t, status = "confirmed", source = "qr") => T.participations.push({id:uuid(), volunteer_id:v.id, term_id:t.id, label:null, date:null, status, source, decided_at:nowIso(), created_at:nowIso()});
+    tm("shift","Upratovanie veľkej haly",17,"9:00 – 14:00","Príprava haly na koncert.",10), tm("event","Vianočný koncert",23,"18:00 – 23:00","Bar, vstup a šatňa.",8),
+    tm("event","Novoročný ples (pomoc pri organizácii)",30,"19:00 – 2:00","Výpomoc pri šatni a tombole. Tento termín sa nezapočítava do benefitov.",6,false)];
+  const P = (v, t, status = "confirmed", source = "qr") => T.participations.push({id:uuid(), volunteer_id:v.id, term_id:t.id, label:null, date:null, status, source, hours:null, decided_at:nowIso(), created_at:nowIso()});
   past.forEach(t => P(v1, t)); [0,2,4,6].forEach(i => P(v2, past[i])); [3,5,6].forEach(i => P(v3, past[i])); past.forEach(t => P(v4, t)); [2,4].forEach(i => P(v6, past[i]));
   P(v1, up[0], "rsvp", "app"); P(v1, up[1], "rsvp", "app"); P(v2, up[1], "rsvp", "app"); P(v3, up[0], "rsvp", "app"); P(v4, up[2], "rsvp", "app"); P(v5, up[0], "rsvp", "app"); P(v6, up[3], "rsvp", "app");
   P(v3, past[4], "cancelled", "app");
+  T.participations.find(p => p.volunteer_id === v2.id && p.term_id === past[0].id).hours = 2;   // odišla skôr
 
   const partner = (name, place) => { const p = {id:uuid(), name, place, created_at:nowIso()}; T.partners.push(p); T.partner_pins.push({partner_id:p.id, pin:"1234"}); return p; };
   const pF = partner("Fabrika 61","Vstupné, bar a merch Fabrika umenia"), pP = partner("Panička – krajčírstvo","Partizánske"), pH = partner("Hvezdáreň Partizánske","Večerné pozorovania"),
@@ -88,7 +91,7 @@ const createClient = (() => {
   const myVol = () => T.volunteers.find(v => v.user_id === session?.user.id);
   const isAdm = () => myVol()?.role === "admin";
   const dateOf = p => p.term_id ? T.terms.find(t => t.id === p.term_id)?.date : p.date;
-  const yc = vid => T.participations.filter(p => p.volunteer_id === vid && p.status === "confirmed" && String(dateOf(p)).startsWith(String(YR))).length;
+  const yc = vid => T.participations.filter(p => p.volunteer_id === vid && p.status === "confirmed" && (!p.term_id || T.terms.find(t => t.id === p.term_id)?.benefit !== false) && String(dateOf(p)).startsWith(String(YR))).length;
   const RLS = {volunteers:r => isAdm() || r.user_id === session?.user.id, participations:r => isAdm() || r.volunteer_id === myVol()?.id,
     benefit_uses:r => isAdm() || r.volunteer_id === myVol()?.id, volunteer_admin:() => isAdm(), partner_pins:() => isAdm(), push_subscriptions:r => isAdm() || r.volunteer_id === myVol()?.id};
   class Q {
@@ -101,7 +104,7 @@ const createClient = (() => {
     then(res, rej){ let r; try { r = this.exec(); } catch (e){ r = {data:null, error:{message:String(e)}}; } return new Promise(ok => setTimeout(() => ok(r), 120)).then(res, rej); }
     exec(){
       const vis = RLS[this.t] || (() => true), tab = T[this.t];
-      const def = {participations:{status:"rsvp", source:"app", label:null, date:null, decided_at:null}, benefits:{active:true}, news:{photos:[], term_id:null, body:""}};
+      const def = {participations:{status:"rsvp", source:"app", label:null, date:null, decided_at:null, hours:null}, terms:{benefit:true, hours:null}, benefits:{active:true}, news:{photos:[], term_id:null, body:""}};
       let out;
       if (this.op === "insert"){
         out = [].concat(this.payload).map(r => this.t === "volunteers" ? mkVol({status:"Nový", origin:"Zadal admin", gdpr_consent_at:null, ...r}) : ({id:uuid(), created_at:nowIso(), ...(def[this.t] || {}), ...r}));

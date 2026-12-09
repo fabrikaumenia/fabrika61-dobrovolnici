@@ -29,10 +29,23 @@ const needsSocial = d => d.channel.some(c => ["Facebook","Instagram","TikTok"].i
 function openForm(mode, vId){
   const src = vId ? vol(vId) : null;
   S.form = {mode, step:0, vId:vId || null, err:{}, data:Object.assign(blankVol(), src ? JSON.parse(JSON.stringify(src)) : {})};
+  const d = S.form.data, bp = /(\d{1,2})\s*\.\s*(\d{1,2})\s*\.?\s*(\d{4})?/.exec(d.bday || "");
+  Object.assign(d, {bdD:bp ? String(+bp[1]) : "", bdM:bp ? String(+bp[2]) : "", bdY:bp?.[3] || ""});
+}
+const AGE_GROUPS = [[15,18,"15 – 18"],[19,25,"19 – 25"],[26,30,"26 – 30"],[31,45,"31 – 45"],[46,60,"46 – 60"],[61,200,"60 +"]];
+function ageOf(d){ const y = +d.bdY, m = +d.bdM, dd = +d.bdD; if (!y || !m || !dd) return null;
+  let a = TODAY.getFullYear() - y; if (TODAY.getMonth() + 1 < m || (TODAY.getMonth() + 1 === m && TODAY.getDate() < dd)) a--; return a; }
+// dátum narodenia z troch výberov: „21. 7. 1990“ (rok môže chýbať pri starších záznamoch)
+function composeBday(d){
+  if (!d.bdD && !d.bdM && !d.bdY) return;
+  d.bday = d.bdD && d.bdM ? `${d.bdD}. ${d.bdM}.${d.bdY ? " " + d.bdY : ""}` : "";
+  const a = ageOf(d), g = a != null && AGE_GROUPS.find(([lo, hi]) => a >= lo && a <= hi);
+  if (g && !d.age) d.age = g[2];
 }
 function validateStep(i){
   const F = S.form, d = F.data, err = {};
   const lax = F.mode.startsWith("admin");
+  if (i === 0) composeBday(d);
   for (const k of STEPS[i].req){
     if (lax && !["first","last","email"].includes(k)) continue;
     if (MULTI.includes(k)){ if (!d[k].length && !String(d[k + "Other"] || "").trim()) err[k] = "Vyber aspoň jednu možnosť."; }
@@ -40,7 +53,10 @@ function validateStep(i){
   }
   if (i === 0){
     if (d.email && !/^\S+@\S+\.\S+$/.test(d.email.trim())) err.email = "Skontroluj e-mailovú adresu.";
-    if (d.bday && !/^\s*\d{1,2}\s*\.\s*\d{1,2}\s*\.?\s*$/.test(d.bday)) err.bday = "Napíš deň a mesiac, napríklad 21. 7.";
+    const yearReq = ["register","complete"].includes(F.mode);
+    if (err.bday || ((d.bdD || d.bdM || d.bdY) && (!d.bdD || !d.bdM))) err.bday = "Vyber deň a mesiac narodenia.";
+    else if (d.bdD && d.bdM && new Date(+d.bdY || 2000, +d.bdM - 1, +d.bdD).getDate() !== +d.bdD) err.bday = "Taký dátum neexistuje. Skontroluj deň a mesiac.";
+    else if (yearReq && !d.bdY) err.bday = "Vyber aj rok narodenia.";
     if (d.phone && d.phone.replace(/\D/g,"").length < 9) err.phone = "Skontroluj telefónne číslo.";
     if (F.mode === "register" && String(d.pass || "").length < 8) err.pass = "Heslo musí mať aspoň 8 znakov.";
   }
@@ -54,6 +70,13 @@ function fText(k, label, o = {}){
   const attrs = `id="f-${k}" data-fk="${k}" ${o.dis ? "disabled" : ""} ${o.type ? `type="${o.type}"` : ""} ${o.ph ? `placeholder="${esc(o.ph)}"` : ""} ${o.ac ? `autocomplete="${o.ac}"` : ""} ${o.im ? `inputmode="${o.im}"` : ""}`;
   return `<div class="field"><label for="f-${k}">${label}${o.req ? ' <span aria-hidden="true">*</span>' : ""}</label>
     ${o.area ? `<textarea class="input" ${attrs}>${esc(v)}</textarea>` : `<input class="input" ${attrs} value="${esc(v)}">`}${fErr(k)}</div>`;
+}
+function fBday(){
+  const F = S.form, d = F.data, req = !F.mode.startsWith("admin");
+  const sel = (k, ph, list) => `<select class="input" id="f-${k}" data-fk="${k}" aria-label="${ph}"><option value="">${ph}</option>${list.map(([v, l]) => `<option value="${v}" ${String(d[k]) === String(v) ? "selected" : ""}>${l}</option>`).join("")}</select>`;
+  const years = Array.from({length:95}, (_, i) => YEAR - 8 - i).map(y => [y, y]);
+  return `<div class="field"><label for="f-bdD">Dátum narodenia${req ? ' <span aria-hidden="true">*</span>' : ""}</label>
+    <div class="bday">${sel("bdD", "Deň", Array.from({length:31}, (_, i) => [i + 1, i + 1]))}${sel("bdM", "Mesiac", MONTHS_FULL.map((m, i) => [i + 1, m]))}${sel("bdY", "Rok", years)}</div>${fErr("bday")}</div>`;
 }
 function fChips(k, label, opts, o = {}){
   const d = S.form.data, multi = MULTI.includes(k);
@@ -86,7 +109,8 @@ function renderForm(){
     ${F.mode === "complete" ? `<p class="muted">Vitaj! Kým začneš, doplň nám prosím pár údajov. Dotazník vyplníš len raz a zaberie asi 5 minút.</p>` : ""}
     <div class="grid2">${fText("first","Meno",{req:1, ac:"given-name"})}${fText("last","Priezvisko",{req:1, ac:"family-name"})}</div>
     ${fText("nick","Prezývka alebo preferované oslovenie",{ph:"Nepovinné"})}
-    <div class="grid2">${fText("bday","Dátum narodenia",{req:1, ph:"Stačí deň a mesiac, napr. 21. 7."})}${fText("city","Mesto, kde bývaš",{req:1, ac:"address-level2"})}</div>
+    ${fBday()}
+    ${fText("city","Mesto, kde bývaš",{req:1, ac:"address-level2"})}
     ${fText("email","E-mail, cez ktorý ti môžeme písať",{req:1, type:"email", ac:"email", dis:["self","complete"].includes(F.mode) || (F.mode === "admin-edit" && !!vol(F.vId)?.uid)})}
     ${fText("phone","Telefónne číslo",{req:1, type:"tel", ac:"tel", im:"tel"})}
     ${fChips("age","Veková kategória",OPT.age,{req:1})}
@@ -280,7 +304,7 @@ function renderDrawer(){
       <button class="btn btn-ghost btn-sm" data-a="editVol">Upraviť údaje</button>
     </div>
     ${dupBox(v)}
-    <div class="stats" style="margin-top:18px"><div><b class="num">${yearCount(v.id)}</b><span>Rok ${YEAR}</span></div><div><b class="num">${totalCount(v.id)}</b><span>Spolu</span></div><div><b class="num" style="font-size:18px;line-height:1.9">${lp ? fmtNum(lp) : "–"}</b><span>Posledná účasť</span></div></div>
+    <div class="stats s4" style="margin-top:18px"><div><b class="num">${yearCount(v.id)}</b><span>Do benefitov ${YEAR}</span></div><div><b class="num">${totalCount(v.id)}</b><span>Spolu</span></div><div><b class="num">${fmtH(confirmed(v.id).reduce((s, p) => s + hoursOf(p), 0))}</b><span>Hodín spolu</span></div><div><b class="num" style="font-size:18px;line-height:1.9">${lp ? fmtNum(lp) : "–"}</b><span>Posledná účasť</span></div></div>
 
     <section class="dsec"><h3>Kontakt</h3>
       <dl class="kv"><dt>E-mail</dt><dd>${esc(v.email)} <button class="linkbtn" data-a="copy" data-v="${esc(v.email)}">Kopírovať</button></dd>
@@ -301,11 +325,11 @@ function renderDrawer(){
 
     <section class="dsec"><h3>Účasť na šichtách a podujatiach</h3>
       ${all.map(p => { const t = p.termId && term(p.termId); if (p.termId && !t) return ""; const key = "part:" + p.id;
-        return `<div class="att"><div class="grow"><div style="font-weight:500">${esc(t ? t.title : p.label)}</div><div class="muted" style="font-size:12px">${fmtNum(partDate(p))} · ${t ? (t.type === "shift" ? "šichta" : "podujatie") : "pridané ručne"}</div></div>${attPill(p)}
+        return `<div class="att"><div class="grow"><div style="font-weight:500">${esc(t ? t.title : p.label)}</div><div class="muted" style="font-size:12px">${fmtNum(partDate(p))} · ${t ? (t.type === "shift" ? "šichta" : "podujatie") : "pridané ručne"}${p.status === "confirmed" && hoursOf(p) ? ` · ${fmtH(hoursOf(p))}` : ""}${t && !t.benefit ? " · mimo benefitov" : ""}</div></div>${attPill(p)}
         ${p.status === "confirmed" ? (S.confirmDel === key ? `<button class="btn btn-xs" style="background:var(--bad);color:#fff" data-a="delPart" data-v="${p.id}">Zmazať</button><button class="btn btn-ghost btn-xs" data-a="cancelDel">Nechať</button>`
           : `<button class="iconbtn" aria-label="Zmazať záznam" data-a="askDel" data-v="${key}">${ico("trash")}</button>`) : ""}</div>`; }).join("") || `<p class="empty">Zatiaľ žiadna účasť.</p>`}
       <form class="stack" data-f="manualPart" style="margin-top:12px"><div class="label">Pridať účasť ručne</div>
-        <div class="row" style="flex-wrap:wrap"><input class="input grow" style="min-width:160px" id="mp-label" name="label" placeholder="Napr. Pomoc s inventúrou" required><input class="input" style="width:170px" id="mp-date" name="date" type="date" value="${TODAY_ISO}" required></div>
+        <div class="row" style="flex-wrap:wrap"><input class="input grow" style="min-width:160px" id="mp-label" name="label" placeholder="Napr. Pomoc s inventúrou" required><input class="input" style="width:170px" id="mp-date" name="date" type="date" value="${TODAY_ISO}" required><input class="input num" style="width:110px" id="mp-hours" name="hours" type="number" min="0" max="48" step="0.5" inputmode="decimal" placeholder="Hodiny" aria-label="Hodiny"></div>
         <button class="btn btn-ghost btn-sm" type="submit" style="align-self:flex-start">${ico("plus")} Pridať</button></form></section>
 
     <section class="dsec"><h3>Použité benefity ${YEAR}</h3>
@@ -331,7 +355,8 @@ const EXP = [
   ["freq","Ako často osloviť", v => withOther(v,"freq").join(", "), 0], ["channel","Komunikácia", channelText, 0],
   ["help","Ako pomáha", v => withOther(v,"help").join(", "), 1], ["hobby","Záujmy", v => withOther(v,"hobby").join(", "), 0],
   ["ideas","Nápady na benefity", v => v.ideas, 0], ["source","Ako sa dozvedel/a", v => withOther(v,"source").join(", "), 0],
-  ["year",`Účasť ${YEAR}`, v => yearCount(v.id), 1], ["total","Účasť spolu", v => totalCount(v.id), 1],
+  ["year",`Do benefitov ${YEAR}`, v => yearCount(v.id), 1], ["total","Účasť spolu", v => totalCount(v.id), 1],
+  ["hours","Hodín spolu", v => String(confirmed(v.id).reduce((s, p) => s + hoursOf(p), 0)).replace(".", ","), 0],
   ["last","Posledná účasť", v => { const d = lastPart(v.id); return d ? fmtNum(d) : ""; }, 0],
   ["tags","Štítky", v => (v.tags || []).join(", "), 0], ["notes","Interné poznámky", v => v.notes, 0],
   ["registered","Registrácia", v => fmtNum(D(v.registered)), 0], ["origin","Zdroj záznamu", v => v.origin, 0],
@@ -346,8 +371,8 @@ function exportTable(){
   }
   const ids = new Set(rows.map(v => v.id));
   const list = DB.parts.filter(p => ids.has(p.vId) && (!p.termId || term(p.termId)) && partDate(p).getFullYear() === YEAR).sort((a, b) => partDate(a) - partDate(b));
-  return {head:["Dátum","Termín","Typ","Meno a priezvisko","Stav","Zapísané"], rows: list.map(p => { const t = p.termId && term(p.termId), v = vol(p.vId);
-    return [fmtNum(partDate(p)), t ? t.title : p.label, t ? (t.type === "shift" ? "Šichta" : "Podujatie") : "Šichta", `${v.first} ${v.last}`, ATT_STATUS[p.status], p.source === "manual" ? "ručne" : p.source === "qr" ? "QR kód" : "aplikácia"]; })};
+  return {head:["Dátum","Termín","Typ","Do benefitov","Meno a priezvisko","Stav","Hodiny","Zapísané"], rows: list.map(p => { const t = p.termId && term(p.termId), v = vol(p.vId);
+    return [fmtNum(partDate(p)), t ? t.title : p.label, t ? (t.type === "shift" ? "Šichta" : "Podujatie") : "Šichta", t && !t.benefit ? "nie" : "áno", `${v.first} ${v.last}`, ATT_STATUS[p.status], p.status === "confirmed" ? String(hoursOf(p)).replace(".", ",") : "", p.source === "manual" ? "ručne" : p.source === "qr" ? "QR kód" : "aplikácia"]; })};
 }
 const toTSV = t => [t.head, ...t.rows].map(r => r.map(c => String(c).replace(/[\t\r\n]+/g, " ")).join("\t")).join("\n");
 
@@ -390,11 +415,11 @@ function loadXlsx(){
     sc.src = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"; sc.onload = res; sc.onerror = () => rej(new Error("Nepodarilo sa načítať Excel knižnicu."));
     document.head.appendChild(sc); });
 }
-async function downloadXlsx(){
+async function downloadXlsx(t, sheet, file){
   await loadXlsx();
-  const t = exportTable(), ws = XLSX.utils.aoa_to_sheet([t.head, ...t.rows]), wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet([t.head, ...t.rows]), wb = XLSX.utils.book_new();
   ws["!cols"] = t.head.map((h, i) => ({wch:Math.min(40, Math.max(h.length, ...t.rows.map(r => String(r[i]).length)) + 2)}));
-  XLSX.utils.book_append_sheet(wb, ws, S.exportKind === "vols" ? "Dobrovoľníci" : "Účasť");
-  XLSX.writeFile(wb, `fabrika61-${S.exportKind === "vols" ? "dobrovolnici" : "ucast"}-${TODAY_ISO}.xlsx`);
+  XLSX.utils.book_append_sheet(wb, ws, sheet);
+  XLSX.writeFile(wb, file);
   toast(`Stiahnutých ${t.rows.length} riadkov`);
 }
