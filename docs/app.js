@@ -1,7 +1,7 @@
 /* Fabrika 61 – aplikácia pre dobrovoľníkov
    Jeden ES modul bez build kroku. Dáta sú v Supabase, stránka je statická. */
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
-import { CFG } from "./config.js?v=1dc7afbe";
+import { CFG } from "./config.js?v=5ff0424a";
 
 const sb = createClient(CFG.supabaseUrl, CFG.supabaseKey, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "implicit" },
@@ -282,7 +282,7 @@ function attPill(p){
   return `<span class="pill p-muted">Prihlásený</span>`;
 }
 const typeLabel = t => `<span class="type ${t.type}">${t.type === "shift" ? "Šichta" : "Podujatie"}</span>`;
-const benefitTag = t => t.benefit ? `<span class="pill p-accent btag">${ico("gift")} Do benefitov</span>` : "";
+const benefitTag = t => t.benefit ? `<span class="btag" role="img" aria-label="Do benefitov" title="Započítava sa do benefitov">${ico("gift")}</span>` : "";
 
 /* ---------- auth screens ---------- */
 function renderAuth(){
@@ -474,7 +474,7 @@ function vTerms(m){
         <div class="meta">${d.getFullYear()} · započítané${p.source === "manual" ? " ručne" : ""}${h ? ` · ${fmtH(h)}` : ""}${t && !t.benefit ? " · mimo benefitov" : ""}</div></div></div>`; }).join("")}</div>`
       : `<p class="empty">Zatiaľ tu nič nie je. Po prvej šichte sa tu objaví.</p>`;
   }
-  return `<div class="pagehead"><h1>Termíny</h1><p>Šichty sú brigády na oprave a upratovaní Fabriky. Na podujatiach pomáhaš pri bare, vstupe alebo šatni. Do úrovne a benefitov sa započítavajú termíny označené <span class="pill p-accent btag">${ico("gift")} Do benefitov</span></p></div>
+  return `<div class="pagehead"><h1>Termíny</h1><p>Šichty sú brigády na oprave a upratovaní Fabriky. Na podujatiach pomáhaš pri bare, vstupe alebo šatni. Do úrovne a benefitov sa započítavajú termíny označené <span class="btag" role="img" aria-label="darčekom">${ico("gift")}</span></p></div>
   <div class="stack">
     <div class="seg"><button class="${S.termView === "upcoming" ? "on" : ""}" data-a="termView" data-v="upcoming">Termíny</button><button class="${S.termView === "history" ? "on" : ""}" data-a="termView" data-v="history">Moja história</button></div>
     ${S.termView === "upcoming" ? `<div class="row between" style="flex-wrap:wrap;gap:8px"><span></span><div class="seg seg-sm" role="group" aria-label="Zobrazenie">
