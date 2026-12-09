@@ -137,7 +137,7 @@ function errText(e){
   if (/v deň termínu/i.test(m)) return "Účasť sa dá potvrdiť až v deň termínu.";
   if (/Invalid login credentials/i.test(m)) return "Nesprávny e-mail alebo heslo.";
   if (/already registered|already been registered/i.test(m)) return "Tento e-mail už je registrovaný. Prihlás sa, alebo si obnov heslo.";
-  if (/Email not confirmed/i.test(m)) return "E-mail ešte nie je potvrdený. Klikni na odkaz, ktorý sme ti poslali.";
+  if (/Email not confirmed/i.test(m)) return "E-mail ešte nie je potvrdený. Klikni na odkaz v e-maile, ktorý sme ti poslali po registrácii. Ak ho nenájdeš, pošli si prihlasovací odkaz.";
   if (/rate limit|too many/i.test(m)) return "Príliš veľa pokusov. Skús to o pár minút.";
   if (/Error sending .*email|sending (recovery|magic link|confirmation)/i.test(m)) return "E-mail sa nepodarilo odoslať. Skús to neskôr alebo nám napíš na dobrovolnici@fabrikaumenia.sk.";
   if (/session missing|session_not_found|refresh token/i.test(m)) return "Odkaz z e-mailu už neplatí. Požiadaj o nové heslo znova.";

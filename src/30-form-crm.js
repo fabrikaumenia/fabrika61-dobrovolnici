@@ -135,7 +135,7 @@ async function commitForm(){
     const { data, error } = await sb.auth.signUp({email, password:d.pass, options:{emailRedirectTo:base, data:{...row, gdpr:!!d.gdpr}}});
     if (error) throw error;
     S.form = null;
-    if (!data.session) S.authMsg = {title:"Skontroluj si e-mail", body:`Poslali sme ti odkaz na ${email}. Kliknutím naň potvrdíš registráciu a prihlásiš sa.`};
+    if (!data.session) S.authMsg = {title:"Skontroluj si e-mail", body:`Poslali sme ti odkaz na ${email}. Kliknutím naň potvrdíš registráciu a prihlásiš sa. Ak e-mail do pár minút nepríde, pozri sa aj do nevyžiadanej pošty.`};
     return;
   }
   if (F.mode === "admin-new"){

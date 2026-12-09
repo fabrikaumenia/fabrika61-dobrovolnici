@@ -1,7 +1,7 @@
 /* Fabrika 61 – aplikácia pre dobrovoľníkov
    Jeden ES modul bez build kroku. Dáta sú v Supabase, stránka je statická. */
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
-import { CFG } from "./config.js?v=32380174";
+import { CFG } from "./config.js?v=8c21ab55";
 
 const sb = createClient(CFG.supabaseUrl, CFG.supabaseKey, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "implicit" },
@@ -199,7 +199,7 @@ function errText(e){
   if (/v deň termínu/i.test(m)) return "Účasť sa dá potvrdiť až v deň termínu.";
   if (/Invalid login credentials/i.test(m)) return "Nesprávny e-mail alebo heslo.";
   if (/already registered|already been registered/i.test(m)) return "Tento e-mail už je registrovaný. Prihlás sa, alebo si obnov heslo.";
-  if (/Email not confirmed/i.test(m)) return "E-mail ešte nie je potvrdený. Klikni na odkaz, ktorý sme ti poslali.";
+  if (/Email not confirmed/i.test(m)) return "E-mail ešte nie je potvrdený. Klikni na odkaz v e-maile, ktorý sme ti poslali po registrácii. Ak ho nenájdeš, pošli si prihlasovací odkaz.";
   if (/rate limit|too many/i.test(m)) return "Príliš veľa pokusov. Skús to o pár minút.";
   if (/Error sending .*email|sending (recovery|magic link|confirmation)/i.test(m)) return "E-mail sa nepodarilo odoslať. Skús to neskôr alebo nám napíš na dobrovolnici@fabrikaumenia.sk.";
   if (/session missing|session_not_found|refresh token/i.test(m)) return "Odkaz z e-mailu už neplatí. Požiadaj o nové heslo znova.";
@@ -647,7 +647,7 @@ async function commitForm(){
     const { data, error } = await sb.auth.signUp({email, password:d.pass, options:{emailRedirectTo:base, data:{...row, gdpr:!!d.gdpr}}});
     if (error) throw error;
     S.form = null;
-    if (!data.session) S.authMsg = {title:"Skontroluj si e-mail", body:`Poslali sme ti odkaz na ${email}. Kliknutím naň potvrdíš registráciu a prihlásiš sa.`};
+    if (!data.session) S.authMsg = {title:"Skontroluj si e-mail", body:`Poslali sme ti odkaz na ${email}. Kliknutím naň potvrdíš registráciu a prihlásiš sa. Ak e-mail do pár minút nepríde, pozri sa aj do nevyžiadanej pošty.`};
     return;
   }
   if (F.mode === "admin-new"){
