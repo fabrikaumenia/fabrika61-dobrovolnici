@@ -139,6 +139,7 @@ function errText(e){
   if (/already registered|already been registered/i.test(m)) return "Tento e-mail už je registrovaný. Prihlás sa, alebo si obnov heslo.";
   if (/Email not confirmed/i.test(m)) return "E-mail ešte nie je potvrdený. Klikni na odkaz, ktorý sme ti poslali.";
   if (/rate limit|too many/i.test(m)) return "Príliš veľa pokusov. Skús to o pár minút.";
+  if (/Error sending .*email|sending (recovery|magic link|confirmation)/i.test(m)) return "E-mail sa nepodarilo odoslať. Skús to neskôr alebo nám napíš na dobrovolnici@fabrikaumenia.sk.";
   if (/Password should be/i.test(m)) return "Heslo musí mať aspoň 8 znakov.";
   if (/Failed to fetch|NetworkError|network/i.test(m)) return "Chýba pripojenie na internet. Skús to znova.";
   if (/duplicate key/i.test(m)) return "Taký záznam už existuje.";
