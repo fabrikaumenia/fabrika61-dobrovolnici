@@ -150,15 +150,54 @@ function homeBlock(key, title, items, card, empty){
   </section>`;
 }
 
+const NEWS_KINDS = {help:'<span class="pill p-accent">Hľadáme pomoc</span>', photos:'<span class="label">Fotky</span>', info:'<span class="label">Novinka</span>'};
+/* odkazy v texte novinky sú klikateľné */
+const linkify = s => esc(s).replace(/https?:\/\/[^\s<]+[^\s<.,;:!?)"']/g, u => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+/* náhľady fotiek – ťuknutím sa zväčšia */
+function photoGrid(n, max = 3){
+  if (!n.photos.length) return "";
+  const shown = n.photos.slice(0, max), rest = n.photos.length - shown.length;
+  return `<div class="photos ${n.photos.length === 1 ? "n1" : ""}" style="--n:${Math.min(n.photos.length, max)}">${shown.map((p, i) =>
+    `<button type="button" class="ph" data-a="photo" data-v="${n.id}" data-i="${i}" aria-label="Zväčšiť fotku ${i + 1}"><img src="${esc(p)}" alt="Fotka k príspevku ${esc(n.title)}" loading="lazy">${rest && i === shown.length - 1 ? `<span class="ph-more">+${rest}</span>` : ""}</button>`).join("")}</div>`;
+}
 function postCard(n, inDetail = false){
-  const kinds = {help:'<span class="pill p-accent">Hľadáme pomoc</span>', photos:'<span class="label">Fotky</span>', info:'<span class="label">Novinka</span>'};
   const t = !inDetail && n.termId && term(n.termId), link = t && !isPast(t);
-  return `<article class="card post${link ? " tap" : ""}"${link ? ` data-a="openTermV" data-v="${t.id}"` : ""}>
-    <div class="row between">${kinds[n.kind] || kinds.info}<span class="label">${fmtShort(D(n.date))}</span></div>
-    <h3>${esc(n.title)}</h3><p style="white-space:pre-line">${esc(n.body)}</p>
-    ${link ? `<button class="btn btn-ghost btn-sm" style="margin-top:14px" data-a="openTermV" data-v="${t.id}">${myPart(S.me, t.id) ? "Podrobnosti" : "Prihlásiť sa"}: ${esc(t.title)} ${ico("chev")}</button>` : ""}
-    ${n.photos.length ? `<div class="photos ${n.photos.length === 1 ? "n1" : ""}" style="--n:${Math.min(n.photos.length, 3)}">${n.photos.slice(0, 3).map(p => `<img src="${esc(p)}" alt="Fotka k príspevku ${esc(n.title)}" loading="lazy">`).join("")}</div>` : ""}
+  return `<article class="card post tap" data-a="openNews" data-v="${n.id}">
+    <div class="row between">${NEWS_KINDS[n.kind] || NEWS_KINDS.info}<span class="label">${fmtShort(D(n.date))}</span></div>
+    <h3>${esc(n.title)}</h3><p class="clamp4" style="white-space:pre-line">${esc(n.body)}</p>
+    <div class="row" style="gap:10px;margin-top:12px;flex-wrap:wrap">
+      ${link ? `<button class="btn btn-ghost btn-sm" data-a="openTermV" data-v="${t.id}">${myPart(S.me, t.id) ? "Podrobnosti" : "Prihlásiť sa"}: ${esc(t.title)} ${ico("chev")}</button>` : ""}
+      <span class="linkbtn">Čítať ďalej</span></div>
+    ${photoGrid(n)}
   </article>`;
+}
+
+/* detail novinky */
+function renderNewsV(){
+  const n = DB.news.find(x => x.id === S.newsOpen); if (!n) return "";
+  const t = n.termId && term(n.termId);
+  return `<div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(n.title)}"><div class="wrap" style="max-width:640px">
+    <div class="row between" style="padding-block:16px 8px"><span class="label">Novinky a aktuality</span><button class="btn btn-ghost btn-sm" data-a="closeNews">Zavrieť</button></div>
+    <div class="stack-lg">
+      <div class="stack" style="gap:10px"><div class="row between">${NEWS_KINDS[n.kind] || NEWS_KINDS.info}<span class="label">${fmtNum(D(n.date))}</span></div>
+        <h1 style="font-size:30px;line-height:1.1">${esc(n.title)}</h1></div>
+      ${n.body ? `<p class="news-body" style="white-space:pre-line">${linkify(n.body)}</p>` : ""}
+      ${t ? `<button class="btn ${isPast(t) ? "btn-ghost" : "btn-primary"} btn-block" data-a="openTermV" data-v="${t.id}">${isPast(t) || myPart(S.me, t.id) ? "Podrobnosti" : "Prihlásiť sa"}: ${esc(t.title)} ${ico("chev")}</button>` : ""}
+      ${n.photos.length ? `<div class="gallery">${n.photos.map((p, i) => `<button type="button" class="ph" data-a="photo" data-v="${n.id}" data-i="${i}" aria-label="Zväčšiť fotku ${i + 1}"><img src="${esc(p)}" alt="Fotka ${i + 1} k príspevku ${esc(n.title)}" loading="lazy"></button>`).join("")}</div>` : ""}
+    </div></div></div>`;
+}
+
+/* zväčšená fotka */
+function renderLightbox(){
+  const L = S.lightbox; if (!L) return "";
+  const n = L.photos.length, i = L.i;
+  return `<div class="lbox" role="dialog" aria-modal="true" aria-label="Fotka ${i + 1} z ${n}">
+    <button class="lb-x" data-a="lbClose" aria-label="Zavrieť">${ico("x")}</button>
+    <img src="${esc(L.photos[i])}" alt="Fotka ${i + 1} z ${n}" data-a="lbClose">
+    ${n > 1 ? `<button class="lb-nav lb-prev" data-a="lbGo" data-v="-1" aria-label="Predchádzajúca">${ico("chevl")}</button>
+      <button class="lb-nav lb-next" data-a="lbGo" data-v="1" aria-label="Ďalšia">${ico("chev")}</button>
+      <span class="lb-count">${i + 1} / ${n}</span>` : ""}
+  </div>`;
 }
 
 function termAct(t, m){

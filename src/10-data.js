@@ -80,6 +80,11 @@ async function uploadImage(bucket, path, dataUrl){
   must(await sb.storage.from(bucket).upload(path, blob, {contentType:"image/jpeg", upsert:false}));
   return sb.storage.from(bucket).getPublicUrl(path).data.publicUrl;
 }
+/* zmaže súbory odstránených fotiek z úložiska (chyba nevadí) */
+async function removeNewsPhotos(urls){
+  const paths = urls.map(u => (String(u).split("/object/public/news/")[1] || "").split("?")[0]).filter(Boolean);
+  if (paths.length) try { await sb.storage.from("news").remove(paths); } catch (e){}
+}
 const rid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
 
 /* push notifications */

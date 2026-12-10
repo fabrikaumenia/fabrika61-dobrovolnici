@@ -83,7 +83,7 @@ const createClient = (() => {
   const ph = [1,2,3,4].map(drawPhoto);
   T.news.push({id:uuid(), kind:"help", title:"Hľadáme ľudí na zazimovanie", body:"Pripravujeme dvor na zimu. Rukavice a hrable máme, stačí prísť v teplom pracovnom oblečení. Čaj a pagáče sú na nás.", term_id:up[0].id, photos:[], created_at:dd(-1) + "T09:00:00Z"},
     {id:uuid(), kind:"info", title:"Dielňa je zateplená", body:"Za dve šichty sme spolu zateplili celú dielňu. V zime v nej budeme môcť robiť workshopy.", term_id:null, photos:[ph[3]], created_at:dd(-2) + "T18:00:00Z"},
-    {id:uuid(), kind:"photos", title:"Vernisáž v obrazoch", body:"Ďakujeme všetkým, ktorí pomáhali so šatňou a občerstvením.", term_id:null, photos:[ph[0],ph[1],ph[2]], created_at:dd(-15) + "T10:00:00Z"});
+    {id:uuid(), kind:"photos", title:"Vernisáž v obrazoch", body:"Ďakujeme všetkým, ktorí pomáhali so šatňou a občerstvením.", term_id:null, photos:[ph[0],ph[1],ph[2],ph[3]], created_at:dd(-15) + "T10:00:00Z"});
 
   let session = null; const subs = []; const files = {};
   const emit = ev => setTimeout(() => subs.forEach(f => f(ev, session)), 0);
@@ -200,7 +200,7 @@ const createClient = (() => {
   window.__demo = {T, auth};
   return () => ({
     from: t => new Q(t), rpc, auth,
-    storage: {from: () => ({upload: async (path, blob) => { files[path] = URL.createObjectURL(blob); return {data:{}, error:null}; }, getPublicUrl: path => ({data:{publicUrl:files[path] || ""}})})},
+    storage: {from: () => ({upload: async (path, blob) => { files[path] = URL.createObjectURL(blob); return {data:{}, error:null}; }, getPublicUrl: path => ({data:{publicUrl:files[path] || ""}}), remove: async () => ({data:[], error:null})})},
     functions: {invoke: async (fn, {body}) => { const ok = T.volunteers.filter(v => v.push_enabled && v.status !== "Bývalý" && (!body.to || body.to.includes(v.id)) && (!body.filter?.help?.length || body.filter.help.some(h => v.help_forms.includes(h))) && (!body.filter?.when?.length || body.filter.when.some(w => v.avail_days.includes(w)))).map(v => v.id); return {data:{sent:T.push_subscriptions.filter(s => ok.includes(s.volunteer_id)).length}, error:null}; }},
   });
 })();

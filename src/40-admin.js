@@ -183,26 +183,32 @@ function aPartners(){
 }
 
 function aNews(){
+  const en = S.editNews && DB.news.find(x => x.id === S.editNews), v = k => en ? esc(en[k] || "") : "";
+  const terms = DB.terms.filter(t => !isPast(t) || (en && t.id === en.termId));
+  const photos = S.keepPhotos.concat(S.draftPhotos);
   return `<div class="cols side">
-    <section class="card"><h2 style="font-size:18px;margin-bottom:16px">Nový príspevok</h2>
-      <form class="stack" data-f="newPost">
+    <section class="card" id="news-form"><div class="row between" style="margin-bottom:16px"><h2 style="font-size:18px">${en ? "Upraviť príspevok" : "Nový príspevok"}</h2>
+        ${en ? `<button class="btn btn-ghost btn-xs" data-a="cancelEditNews">Zrušiť úpravu</button>` : ""}</div>
+      <form class="stack" data-f="${en ? "editPost" : "newPost"}">
         <div class="seg">${[["info","Novinka"],["help","Hľadáme pomoc"],["photos","Fotky"]].map(([k,l]) => `<button type="button" class="${S.newsKind===k?"on":""}" data-a="newsKind" data-v="${k}">${l}</button>`).join("")}</div>
-        <div class="field"><label for="np-title">Nadpis</label><input class="input" id="np-title" name="title" required></div>
-        <div class="field"><label for="np-body">Text</label><textarea class="input" id="np-body" name="body" required></textarea></div>
-        <div class="field"><label for="np-term">Pripojiť termín na prihlásenie</label><select class="input" id="np-term" name="term"><option value="">Bez termínu</option>${DB.terms.filter(t => !isPast(t)).map(t => `<option value="${t.id}">${fmtShort(D(t.date))} · ${esc(t.title)}</option>`).join("")}</select></div>
+        <div class="field"><label for="np-title">Nadpis</label><input class="input" id="np-title" name="title" required value="${v("title")}"></div>
+        <div class="field"><label for="np-body">Text</label><textarea class="input" id="np-body" name="body" required rows="6">${v("body")}</textarea></div>
+        <div class="field"><label for="np-term">Pripojiť termín na prihlásenie</label><select class="input" id="np-term" name="term"><option value="">Bez termínu</option>${terms.map(t => `<option value="${t.id}" ${en && en.termId === t.id ? "selected" : ""}>${fmtShort(D(t.date))} · ${esc(t.title)}</option>`).join("")}</select></div>
         <div class="field"><label>Fotky</label>
+          ${photos.length ? `<div class="thumbs">${photos.map((p, i) => `<div class="thumb"><button type="button" class="ph" data-a="draftPhoto" data-i="${i}" aria-label="Zväčšiť fotku ${i + 1}"><img src="${esc(p)}" alt=""></button>
+            <button type="button" class="thumb-x" data-a="dropPhoto" data-i="${i}" aria-label="Odstrániť fotku ${i + 1}">${ico("x")}</button></div>`).join("")}</div>` : ""}
           <label class="btn btn-ghost btn-sm" for="np-photos" style="align-self:flex-start">${ico("camera")} Pridať fotky</label>
-          <input type="file" id="np-photos" accept="image/*" multiple hidden data-c="draftPhotos">
-          ${S.draftPhotos.length ? `<div class="photos" style="--n:${Math.min(S.draftPhotos.length,4)};margin:6px 0 0">${S.draftPhotos.map(p => `<img src="${p}" alt="" style="border-radius:8px">`).join("")}</div>` : ""}</div>
-        <label class="check"><input type="checkbox" id="np-push" name="push" ${S.newsKind==="help"?"checked":""}><span>Poslať dobrovoľníkom upozornenie</span></label>
-        ${targetPicker()}
-        <button class="btn btn-primary btn-block" type="submit">Zverejniť</button>
+          <input type="file" id="np-photos" accept="image/*" multiple hidden data-c="draftPhotos"></div>
+        ${en ? "" : `<label class="check"><input type="checkbox" id="np-push" name="push" ${S.newsKind==="help"?"checked":""}><span>Poslať dobrovoľníkom upozornenie</span></label>
+        ${targetPicker()}`}
+        <button class="btn btn-primary btn-block" type="submit">${en ? "Uložiť zmeny" : "Zverejniť"}</button>
       </form></section>
     <section><div class="section-h"><h2>Zverejnené</h2></div><div class="stack">${DB.news.map(n => { const key = "news:" + n.id;
-      return `<div class="card"><div class="row between"><span class="label">${fmtShort(D(n.date))} · ${({info:"Novinka",help:"Hľadáme pomoc",photos:"Fotky"})[n.kind]}${n.photos.length ? ` · ${n.photos.length} ${pl(n.photos.length,"fotka","fotky","fotiek")}` : ""}</span>
+      return `<div class="card${S.editNews === n.id ? " editing" : ""}"><div class="row between"><span class="label">${fmtShort(D(n.date))} · ${({info:"Novinka",help:"Hľadáme pomoc",photos:"Fotky"})[n.kind]}${n.photos.length ? ` · ${n.photos.length} ${pl(n.photos.length,"fotka","fotky","fotiek")}` : ""}</span>
         ${S.confirmDel === key ? `<span class="row" style="gap:6px"><button class="btn btn-xs" style="background:var(--bad);color:#fff" data-a="delNews" data-v="${n.id}">Zmazať</button><button class="btn btn-ghost btn-xs" data-a="cancelDel">Nechať</button></span>`
-          : `<button class="iconbtn" aria-label="Zmazať príspevok" data-a="askDel" data-v="${key}">${ico("trash")}</button>`}</div>
-        <div style="font-weight:600;margin-top:6px">${esc(n.title)}</div><p class="muted" style="font-size:14px;margin-top:4px">${esc(n.body)}</p></div>`; }).join("") || `<p class="empty">Zatiaľ nič.</p>`}</div></section>
+          : `<span class="row" style="gap:6px"><button class="btn btn-ghost btn-xs" data-a="editNews" data-v="${n.id}">Upraviť</button><button class="iconbtn" aria-label="Zmazať príspevok" data-a="askDel" data-v="${key}">${ico("trash")}</button></span>`}</div>
+        <div style="font-weight:600;margin-top:6px">${esc(n.title)}</div><p class="muted clamp" style="font-size:14px;margin-top:4px">${esc(n.body)}</p>
+        ${n.photos.length ? `<div class="thumbs" style="margin-top:10px">${n.photos.map((p, i) => `<div class="thumb"><button type="button" class="ph" data-a="photo" data-v="${n.id}" data-i="${i}" aria-label="Zväčšiť fotku ${i + 1}"><img src="${esc(p)}" alt="" loading="lazy"></button></div>`).join("")}</div>` : ""}</div>`; }).join("") || `<p class="empty">Zatiaľ nič.</p>`}</div></section>
   </div>`;
 }
 

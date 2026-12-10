@@ -1,7 +1,7 @@
 /* Fabrika 61 – aplikácia pre dobrovoľníkov
    Jeden ES modul bez build kroku. Dáta sú v Supabase, stránka je statická. */
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
-import { CFG } from "./config.js?v=5ff0424a";
+import { CFG } from "./config.js?v=20855aa6";
 
 const sb = createClient(CFG.supabaseUrl, CFG.supabaseKey, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "implicit" },
@@ -65,7 +65,7 @@ const S = {
   scanVol:null, scanTerm:null, newsKind:"info", newTermType:"shift", draftPhotos:[],
   pushOn:false, pushAsk:false, pushIosHint:false, toast:null, busy:0, tgt:{mode:"all", help:[], when:[]},
   form:null, flt:null, sort:{k:"year", dir:-1}, showFilters:false, exportOpen:false, exportKind:"vols", exportCols:null, copyText:null,
-  termLayout:(() => { try { return localStorage.getItem("f61-term-layout") || "list"; } catch (e){ return "list"; } })(), calMonth:null, calDay:null, termOpen:null, homeMore:{},
+  termLayout:(() => { try { return localStorage.getItem("f61-term-layout") || "list"; } catch (e){ return "list"; } })(), calMonth:null, calDay:null, termOpen:null, homeMore:{}, newsOpen:null, lightbox:null, editNews:null, keepPhotos:[],
   st:{period:"year", from:"", to:"", type:"all", benefit:"all", by:"terms"},
   voucher:null, pin:"", pinErr:null, lockUntil:{}, justUsed:null, showPins:{}, editPin:null, editTerm:null, editBenefit:null,
 };
@@ -151,6 +151,11 @@ async function uploadImage(bucket, path, dataUrl){
   const blob = await dataUrlToBlob(dataUrl);
   must(await sb.storage.from(bucket).upload(path, blob, {contentType:"image/jpeg", upsert:false}));
   return sb.storage.from(bucket).getPublicUrl(path).data.publicUrl;
+}
+/* zmaže súbory odstránených fotiek z úložiska (chyba nevadí) */
+async function removeNewsPhotos(urls){
+  const paths = urls.map(u => (String(u).split("/object/public/news/")[1] || "").split("?")[0]).filter(Boolean);
+  if (paths.length) try { await sb.storage.from("news").remove(paths); } catch (e){}
 }
 const rid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
 
@@ -376,15 +381,54 @@ function homeBlock(key, title, items, card, empty){
   </section>`;
 }
 
+const NEWS_KINDS = {help:'<span class="pill p-accent">Hľadáme pomoc</span>', photos:'<span class="label">Fotky</span>', info:'<span class="label">Novinka</span>'};
+/* odkazy v texte novinky sú klikateľné */
+const linkify = s => esc(s).replace(/https?:\/\/[^\s<]+[^\s<.,;:!?)"']/g, u => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+/* náhľady fotiek – ťuknutím sa zväčšia */
+function photoGrid(n, max = 3){
+  if (!n.photos.length) return "";
+  const shown = n.photos.slice(0, max), rest = n.photos.length - shown.length;
+  return `<div class="photos ${n.photos.length === 1 ? "n1" : ""}" style="--n:${Math.min(n.photos.length, max)}">${shown.map((p, i) =>
+    `<button type="button" class="ph" data-a="photo" data-v="${n.id}" data-i="${i}" aria-label="Zväčšiť fotku ${i + 1}"><img src="${esc(p)}" alt="Fotka k príspevku ${esc(n.title)}" loading="lazy">${rest && i === shown.length - 1 ? `<span class="ph-more">+${rest}</span>` : ""}</button>`).join("")}</div>`;
+}
 function postCard(n, inDetail = false){
-  const kinds = {help:'<span class="pill p-accent">Hľadáme pomoc</span>', photos:'<span class="label">Fotky</span>', info:'<span class="label">Novinka</span>'};
   const t = !inDetail && n.termId && term(n.termId), link = t && !isPast(t);
-  return `<article class="card post${link ? " tap" : ""}"${link ? ` data-a="openTermV" data-v="${t.id}"` : ""}>
-    <div class="row between">${kinds[n.kind] || kinds.info}<span class="label">${fmtShort(D(n.date))}</span></div>
-    <h3>${esc(n.title)}</h3><p style="white-space:pre-line">${esc(n.body)}</p>
-    ${link ? `<button class="btn btn-ghost btn-sm" style="margin-top:14px" data-a="openTermV" data-v="${t.id}">${myPart(S.me, t.id) ? "Podrobnosti" : "Prihlásiť sa"}: ${esc(t.title)} ${ico("chev")}</button>` : ""}
-    ${n.photos.length ? `<div class="photos ${n.photos.length === 1 ? "n1" : ""}" style="--n:${Math.min(n.photos.length, 3)}">${n.photos.slice(0, 3).map(p => `<img src="${esc(p)}" alt="Fotka k príspevku ${esc(n.title)}" loading="lazy">`).join("")}</div>` : ""}
+  return `<article class="card post tap" data-a="openNews" data-v="${n.id}">
+    <div class="row between">${NEWS_KINDS[n.kind] || NEWS_KINDS.info}<span class="label">${fmtShort(D(n.date))}</span></div>
+    <h3>${esc(n.title)}</h3><p class="clamp4" style="white-space:pre-line">${esc(n.body)}</p>
+    <div class="row" style="gap:10px;margin-top:12px;flex-wrap:wrap">
+      ${link ? `<button class="btn btn-ghost btn-sm" data-a="openTermV" data-v="${t.id}">${myPart(S.me, t.id) ? "Podrobnosti" : "Prihlásiť sa"}: ${esc(t.title)} ${ico("chev")}</button>` : ""}
+      <span class="linkbtn">Čítať ďalej</span></div>
+    ${photoGrid(n)}
   </article>`;
+}
+
+/* detail novinky */
+function renderNewsV(){
+  const n = DB.news.find(x => x.id === S.newsOpen); if (!n) return "";
+  const t = n.termId && term(n.termId);
+  return `<div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(n.title)}"><div class="wrap" style="max-width:640px">
+    <div class="row between" style="padding-block:16px 8px"><span class="label">Novinky a aktuality</span><button class="btn btn-ghost btn-sm" data-a="closeNews">Zavrieť</button></div>
+    <div class="stack-lg">
+      <div class="stack" style="gap:10px"><div class="row between">${NEWS_KINDS[n.kind] || NEWS_KINDS.info}<span class="label">${fmtNum(D(n.date))}</span></div>
+        <h1 style="font-size:30px;line-height:1.1">${esc(n.title)}</h1></div>
+      ${n.body ? `<p class="news-body" style="white-space:pre-line">${linkify(n.body)}</p>` : ""}
+      ${t ? `<button class="btn ${isPast(t) ? "btn-ghost" : "btn-primary"} btn-block" data-a="openTermV" data-v="${t.id}">${isPast(t) || myPart(S.me, t.id) ? "Podrobnosti" : "Prihlásiť sa"}: ${esc(t.title)} ${ico("chev")}</button>` : ""}
+      ${n.photos.length ? `<div class="gallery">${n.photos.map((p, i) => `<button type="button" class="ph" data-a="photo" data-v="${n.id}" data-i="${i}" aria-label="Zväčšiť fotku ${i + 1}"><img src="${esc(p)}" alt="Fotka ${i + 1} k príspevku ${esc(n.title)}" loading="lazy"></button>`).join("")}</div>` : ""}
+    </div></div></div>`;
+}
+
+/* zväčšená fotka */
+function renderLightbox(){
+  const L = S.lightbox; if (!L) return "";
+  const n = L.photos.length, i = L.i;
+  return `<div class="lbox" role="dialog" aria-modal="true" aria-label="Fotka ${i + 1} z ${n}">
+    <button class="lb-x" data-a="lbClose" aria-label="Zavrieť">${ico("x")}</button>
+    <img src="${esc(L.photos[i])}" alt="Fotka ${i + 1} z ${n}" data-a="lbClose">
+    ${n > 1 ? `<button class="lb-nav lb-prev" data-a="lbGo" data-v="-1" aria-label="Predchádzajúca">${ico("chevl")}</button>
+      <button class="lb-nav lb-next" data-a="lbGo" data-v="1" aria-label="Ďalšia">${ico("chev")}</button>
+      <span class="lb-count">${i + 1} / ${n}</span>` : ""}
+  </div>`;
 }
 
 function termAct(t, m){
@@ -1202,26 +1246,32 @@ function aPartners(){
 }
 
 function aNews(){
+  const en = S.editNews && DB.news.find(x => x.id === S.editNews), v = k => en ? esc(en[k] || "") : "";
+  const terms = DB.terms.filter(t => !isPast(t) || (en && t.id === en.termId));
+  const photos = S.keepPhotos.concat(S.draftPhotos);
   return `<div class="cols side">
-    <section class="card"><h2 style="font-size:18px;margin-bottom:16px">Nový príspevok</h2>
-      <form class="stack" data-f="newPost">
+    <section class="card" id="news-form"><div class="row between" style="margin-bottom:16px"><h2 style="font-size:18px">${en ? "Upraviť príspevok" : "Nový príspevok"}</h2>
+        ${en ? `<button class="btn btn-ghost btn-xs" data-a="cancelEditNews">Zrušiť úpravu</button>` : ""}</div>
+      <form class="stack" data-f="${en ? "editPost" : "newPost"}">
         <div class="seg">${[["info","Novinka"],["help","Hľadáme pomoc"],["photos","Fotky"]].map(([k,l]) => `<button type="button" class="${S.newsKind===k?"on":""}" data-a="newsKind" data-v="${k}">${l}</button>`).join("")}</div>
-        <div class="field"><label for="np-title">Nadpis</label><input class="input" id="np-title" name="title" required></div>
-        <div class="field"><label for="np-body">Text</label><textarea class="input" id="np-body" name="body" required></textarea></div>
-        <div class="field"><label for="np-term">Pripojiť termín na prihlásenie</label><select class="input" id="np-term" name="term"><option value="">Bez termínu</option>${DB.terms.filter(t => !isPast(t)).map(t => `<option value="${t.id}">${fmtShort(D(t.date))} · ${esc(t.title)}</option>`).join("")}</select></div>
+        <div class="field"><label for="np-title">Nadpis</label><input class="input" id="np-title" name="title" required value="${v("title")}"></div>
+        <div class="field"><label for="np-body">Text</label><textarea class="input" id="np-body" name="body" required rows="6">${v("body")}</textarea></div>
+        <div class="field"><label for="np-term">Pripojiť termín na prihlásenie</label><select class="input" id="np-term" name="term"><option value="">Bez termínu</option>${terms.map(t => `<option value="${t.id}" ${en && en.termId === t.id ? "selected" : ""}>${fmtShort(D(t.date))} · ${esc(t.title)}</option>`).join("")}</select></div>
         <div class="field"><label>Fotky</label>
+          ${photos.length ? `<div class="thumbs">${photos.map((p, i) => `<div class="thumb"><button type="button" class="ph" data-a="draftPhoto" data-i="${i}" aria-label="Zväčšiť fotku ${i + 1}"><img src="${esc(p)}" alt=""></button>
+            <button type="button" class="thumb-x" data-a="dropPhoto" data-i="${i}" aria-label="Odstrániť fotku ${i + 1}">${ico("x")}</button></div>`).join("")}</div>` : ""}
           <label class="btn btn-ghost btn-sm" for="np-photos" style="align-self:flex-start">${ico("camera")} Pridať fotky</label>
-          <input type="file" id="np-photos" accept="image/*" multiple hidden data-c="draftPhotos">
-          ${S.draftPhotos.length ? `<div class="photos" style="--n:${Math.min(S.draftPhotos.length,4)};margin:6px 0 0">${S.draftPhotos.map(p => `<img src="${p}" alt="" style="border-radius:8px">`).join("")}</div>` : ""}</div>
-        <label class="check"><input type="checkbox" id="np-push" name="push" ${S.newsKind==="help"?"checked":""}><span>Poslať dobrovoľníkom upozornenie</span></label>
-        ${targetPicker()}
-        <button class="btn btn-primary btn-block" type="submit">Zverejniť</button>
+          <input type="file" id="np-photos" accept="image/*" multiple hidden data-c="draftPhotos"></div>
+        ${en ? "" : `<label class="check"><input type="checkbox" id="np-push" name="push" ${S.newsKind==="help"?"checked":""}><span>Poslať dobrovoľníkom upozornenie</span></label>
+        ${targetPicker()}`}
+        <button class="btn btn-primary btn-block" type="submit">${en ? "Uložiť zmeny" : "Zverejniť"}</button>
       </form></section>
     <section><div class="section-h"><h2>Zverejnené</h2></div><div class="stack">${DB.news.map(n => { const key = "news:" + n.id;
-      return `<div class="card"><div class="row between"><span class="label">${fmtShort(D(n.date))} · ${({info:"Novinka",help:"Hľadáme pomoc",photos:"Fotky"})[n.kind]}${n.photos.length ? ` · ${n.photos.length} ${pl(n.photos.length,"fotka","fotky","fotiek")}` : ""}</span>
+      return `<div class="card${S.editNews === n.id ? " editing" : ""}"><div class="row between"><span class="label">${fmtShort(D(n.date))} · ${({info:"Novinka",help:"Hľadáme pomoc",photos:"Fotky"})[n.kind]}${n.photos.length ? ` · ${n.photos.length} ${pl(n.photos.length,"fotka","fotky","fotiek")}` : ""}</span>
         ${S.confirmDel === key ? `<span class="row" style="gap:6px"><button class="btn btn-xs" style="background:var(--bad);color:#fff" data-a="delNews" data-v="${n.id}">Zmazať</button><button class="btn btn-ghost btn-xs" data-a="cancelDel">Nechať</button></span>`
-          : `<button class="iconbtn" aria-label="Zmazať príspevok" data-a="askDel" data-v="${key}">${ico("trash")}</button>`}</div>
-        <div style="font-weight:600;margin-top:6px">${esc(n.title)}</div><p class="muted" style="font-size:14px;margin-top:4px">${esc(n.body)}</p></div>`; }).join("") || `<p class="empty">Zatiaľ nič.</p>`}</div></section>
+          : `<span class="row" style="gap:6px"><button class="btn btn-ghost btn-xs" data-a="editNews" data-v="${n.id}">Upraviť</button><button class="iconbtn" aria-label="Zmazať príspevok" data-a="askDel" data-v="${key}">${ico("trash")}</button></span>`}</div>
+        <div style="font-weight:600;margin-top:6px">${esc(n.title)}</div><p class="muted clamp" style="font-size:14px;margin-top:4px">${esc(n.body)}</p>
+        ${n.photos.length ? `<div class="thumbs" style="margin-top:10px">${n.photos.map((p, i) => `<div class="thumb"><button type="button" class="ph" data-a="photo" data-v="${n.id}" data-i="${i}" aria-label="Zväčšiť fotku ${i + 1}"><img src="${esc(p)}" alt="" loading="lazy"></button></div>`).join("")}</div>` : ""}</div>`; }).join("") || `<p class="empty">Zatiaľ nič.</p>`}</div></section>
   </div>`;
 }
 
@@ -1324,6 +1374,7 @@ function render(keepScroll = true){
   else main = renderVol();
   let sheet = "";
   if (S.screen === "vol" && S.voucher) sheet = renderVoucher();
+  else if (S.screen === "vol" && S.newsOpen && DB.news.some(x => x.id === S.newsOpen)) sheet = renderNewsV();
   else if (S.screen === "vol" && S.termOpen && term(S.termOpen)) sheet = renderTermV();
   else if (S.form && S.form.mode !== "register") sheet = `<div class="sheet" role="dialog" aria-modal="true"><div class="wrap" style="max-width:640px;padding-block:20px 0">${renderForm()}</div></div>`;
   else if (S.screen === "admin" && S.exportOpen) sheet = renderExport();
@@ -1332,7 +1383,8 @@ function render(keepScroll = true){
   const keep = {};
   if (!S.formReset) document.querySelectorAll("#root form[data-f] [id]:not([data-fk]):not([data-c])").forEach(el => { keep[el.id] = el.type === "checkbox" ? el.checked : el.value; });
   S.formReset = false;
-  root.innerHTML = main + sheet + (S.busy ? `<div class="busybar" aria-hidden="true"></div>` : "") + (S.toast ? `<div class="toast" role="status">${esc(S.toast)}</div>` : "");
+  root.innerHTML = main + sheet + (S.busy ? `<div class="busybar" aria-hidden="true"></div>` : "") + (S.toast ? `<div class="toast" role="status">${esc(S.toast)}</div>` : "") + renderLightbox();
+  document.body.classList.toggle("lb-open", !!S.lightbox);
   document.body.classList.toggle("has-tabs", S.screen === "vol" && !sheet);
   for (const [id, val] of Object.entries(keep)){ const el = document.getElementById(id); if (!el || el.type === "file") continue; if (el.type === "checkbox") el.checked = val; else el.value = val; }
   const panel = document.querySelector(".drawer, .sheet");
@@ -1420,7 +1472,13 @@ const A = {
   termLayout: el => { S.termLayout = el.dataset.v; S.termView = "upcoming"; try { localStorage.setItem("f61-term-layout", S.termLayout); } catch (e){} },
   calNav: el => { const b = S.calMonth ? D(S.calMonth) : new Date(TODAY.getFullYear(), TODAY.getMonth(), 1); S.calMonth = iso(new Date(b.getFullYear(), b.getMonth() + +el.dataset.v, 1)); S.calDay = null; },
   calDay: el => { S.calDay = el.dataset.v && el.dataset.v !== S.calDay ? el.dataset.v : null; },
-  openTermV: el => { S.termOpen = el.dataset.v; toTop(); },
+  openTermV: el => { S.termOpen = el.dataset.v; S.newsOpen = null; toTop(); },
+  openNews: el => { S.newsOpen = el.dataset.v; toTop(); },
+  closeNews: () => { S.newsOpen = null; },
+  photo: el => { const n = DB.news.find(x => x.id === el.dataset.v); S.lightbox = {photos:n ? n.photos : [el.querySelector("img")?.src], i:+el.dataset.i || 0}; },
+  draftPhoto: el => { S.lightbox = {photos:S.keepPhotos.concat(S.draftPhotos), i:+el.dataset.i || 0}; },
+  lbClose: () => { if (Date.now() - (S.lbSwiped || 0) < 500) return "skip"; S.lightbox = null; },
+  lbGo: el => { lbGo(+el.dataset.v); return "skip"; },
   closeTermV: () => { S.termOpen = null; },
   homeMore: el => { S.homeMore[el.dataset.v] = !S.homeMore[el.dataset.v]; },
   termFilter: el => { S.termFilter = el.dataset.v; },
@@ -1467,6 +1525,9 @@ const A = {
   editTerm: el => { const x = term(el.dataset.v); S.editTerm = x.id; S.newTermType = x.type; S.formReset = true; S.confirmDel = null; render(); document.getElementById("term-form")?.scrollIntoView({block:"start", behavior:"smooth"}); return "skip"; },
   cancelEditTerm: () => { S.editTerm = null; S.newTermType = "shift"; S.formReset = true; },
   newsKind: el => { S.newsKind = el.dataset.v; },
+  editNews: el => { const n = DB.news.find(x => x.id === el.dataset.v); S.editNews = n.id; S.newsKind = n.kind; S.keepPhotos = [...n.photos]; S.draftPhotos = []; S.formReset = true; S.confirmDel = null; render(); document.getElementById("news-form")?.scrollIntoView({block:"start", behavior:"smooth"}); return "skip"; },
+  cancelEditNews: () => { S.editNews = null; S.newsKind = "info"; S.keepPhotos = []; S.draftPhotos = []; S.formReset = true; },
+  dropPhoto: el => { const i = +el.dataset.i; if (i < S.keepPhotos.length) S.keepPhotos.splice(i, 1); else S.draftPhotos.splice(i - S.keepPhotos.length, 1); },
   openTerm: el => { S.openTerm = S.openTerm === el.dataset.v ? null : el.dataset.v; S.confirmDel = null; },
   openTermA: el => { S.atab = "terms"; S.openTerm = el.dataset.v; render(); document.querySelector(`[data-a="openTerm"][data-v="${el.dataset.v}"]`)?.scrollIntoView({block:"center"}); return "skip"; },
   st: el => { S.st[el.dataset.k] = el.dataset.v; },
@@ -1491,7 +1552,9 @@ const A = {
     await refresh(); toast(`${vol(sel.value).first} pridaný ako účastník`); notifyConfirm(sel.value, term(el.dataset.v)?.title, before, term(el.dataset.v)?.benefit === false); },
   delTerm: async el => { const t = term(el.dataset.v); must(await sb.from("terms").delete().eq("id", t.id)); S.confirmDel = null; await refresh(); toast(`Termín „${t.title}“ zmazaný`); },
   delPart: async el => { must(await sb.from("participations").delete().eq("id", el.dataset.v)); S.confirmDel = null; await refresh(); toast("Záznam zmazaný"); },
-  delNews: async el => { must(await sb.from("news").delete().eq("id", el.dataset.v)); S.confirmDel = null; await refresh(); toast("Príspevok zmazaný"); },
+  delNews: async el => { const n = DB.news.find(x => x.id === el.dataset.v); must(await sb.from("news").delete().eq("id", el.dataset.v)); S.confirmDel = null;
+    if (S.editNews === el.dataset.v){ S.editNews = null; S.keepPhotos = []; S.draftPhotos = []; S.formReset = true; }
+    await removeNewsPhotos(n?.photos || []); await refresh(); toast("Príspevok zmazaný"); },
 
   // partners & benefits
   showPin: el => { S.showPins[el.dataset.v] = !S.showPins[el.dataset.v]; },
@@ -1553,6 +1616,7 @@ async function saveAdminInfo(v, patch){
 }
 
 document.addEventListener("click", e => {
+  if (e.target.closest("a[href]") && !e.target.closest("a[href]").dataset.a) return;
   const el = e.target.closest("[data-a]"); if (!el) return;
   const fn = A[el.dataset.a]; if (!fn) return;
   e.preventDefault();
@@ -1560,8 +1624,15 @@ document.addEventListener("click", e => {
   run(() => fn(el, e));
 });
 document.addEventListener("keydown", e => {
+  if (S.lightbox){ if (e.key === "Escape"){ S.lightbox = null; render(); } else if (e.key === "ArrowLeft") lbGo(-1); else if (e.key === "ArrowRight") lbGo(1); return; }
+  if (e.key === "Escape" && S.newsOpen){ S.newsOpen = null; render(); return; }
   if (e.key === "Enter" && e.target.matches("tr[data-a]")) e.target.click();
 });
+/* galéria: listovanie šípkami a potiahnutím prstom */
+function lbGo(d){ const L = S.lightbox; if (!L || L.photos.length < 2) return; L.i = (L.i + d + L.photos.length) % L.photos.length; render(); }
+let lbX = null;
+document.addEventListener("touchstart", e => { lbX = S.lightbox && e.touches.length === 1 ? e.touches[0].clientX : null; }, {passive:true});
+document.addEventListener("touchend", e => { if (lbX === null || !S.lightbox) return; const dx = e.changedTouches[0].clientX - lbX; lbX = null; if (Math.abs(dx) > 50){ S.lbSwiped = Date.now(); lbGo(dx < 0 ? 1 : -1); } }, {passive:true});
 function run(fn){
   let r;
   try { r = fn(); } catch (err){ toast(errText(err)); render(); return; }
@@ -1581,7 +1652,7 @@ document.addEventListener("change", e => {
     must(await sb.from("volunteers").update({photo_url:url}).eq("id", S.me));
     await refresh(); toast("Fotka uložená");
   }));
-  if (c === "draftPhotos") return readFiles(el.files, a => { S.draftPhotos = S.draftPhotos.concat(a).slice(0, 8); render(); });
+  if (c === "draftPhotos") return readFiles(el.files, a => { S.draftPhotos = S.draftPhotos.concat(a).slice(0, Math.max(0, 12 - S.keepPhotos.length)); render(); });
   if (c === "st"){ S.st[el.dataset.k] = el.value; }
   if (c === "phours") return run(async () => { const v = String(el.value).replace(",", ".").trim(), h = v === "" ? null : Math.max(0, Math.min(48, parseFloat(v)));
     must(await sb.from("participations").update({hours:Number.isNaN(h) ? null : h}).eq("id", el.dataset.v)); await refresh(); toast(h == null || Number.isNaN(h) ? "Hodiny podľa termínu" : `Uložené: ${fmtH(h)}`); });
@@ -1660,6 +1731,13 @@ async function handleSubmit(kind, fd, f){
       S.draftPhotos = []; f.reset(); await refresh();
       if (fd.push){ const n = await sendPush(fd.title.trim(), fd.body.trim().slice(0, 120), targetOpts("news")); S.tgt = {mode:"all", help:[], when:[]}; toast(`Zverejnené. Upozornenie odišlo na ${n} ${pl(n,"zariadenie","zariadenia","zariadení")}.`); }
       else toast("Príspevok zverejnený");
+    }
+    if (kind === "editPost"){
+      const id = S.editNews, old = DB.news.find(x => x.id === id), photos = [...S.keepPhotos];
+      for (const ph of S.draftPhotos) photos.push(await uploadImage("news", `${YEAR}/${rid()}.jpg`, ph));
+      must(await sb.from("news").update({kind:S.newsKind, title:fd.title.trim(), body:fd.body.trim(), term_id:fd.term || null, photos}).eq("id", id));
+      await removeNewsPhotos((old?.photos || []).filter(p => !photos.includes(p)));
+      S.editNews = null; S.newsKind = "info"; S.keepPhotos = []; S.draftPhotos = []; f.reset(); await refresh(); toast("Zmeny uložené");
     }
     if (kind === "setPin"){ const p = partner(S.editPin); must(await sb.from("partner_pins").upsert({partner_id:p.id, pin:fd.pin})); S.editPin = null; S.showPins[p.id] = true; await refresh(); toast(`PIN pre ${p.name} zmenený`); }
     if (kind === "newBenefit" || kind === "editBenefit"){
