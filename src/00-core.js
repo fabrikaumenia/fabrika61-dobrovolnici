@@ -22,7 +22,7 @@ const D = s => new Date(String(s).slice(0, 10) + "T00:00:00");
 const fmtShort = d => `${DAYS[d.getDay()]} ${d.getDate()}. ${MONTHS[d.getMonth()]}`;
 const fmtNum = d => `${d.getDate()}. ${d.getMonth()+1}. ${d.getFullYear()}`;
 const pl = (n, one, few, many) => n === 1 ? one : (n >= 2 && n <= 4 ? few : many);
-const sichty = n => `${n} ${pl(n,"šichta","šichty","šichiet")}`;
+const sichty = n => `${n} ${pl(n,"dobrodružstvo","dobrodružstvá","dobrodružstiev")}`;
 const initials = v => ((v.first || "")[0] || "") + ((v.last || "")[0] || "");
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const MONTHS_FULL = ["január","február","marec","apríl","máj","jún","júl","august","september","október","november","december"];
@@ -65,7 +65,7 @@ const S = {
   scanVol:null, scanTerm:null, newsKind:"info", newTermType:"shift", draftPhotos:[],
   pushOn:false, pushAsk:false, pushIosHint:false, toast:null, busy:0, tgt:{mode:"all", help:[], when:[]},
   form:null, flt:null, sort:{k:"year", dir:-1}, showFilters:false, exportOpen:false, exportKind:"vols", exportCols:null, copyText:null,
-  termLayout:(() => { try { return localStorage.getItem("f61-term-layout") || "list"; } catch (e){ return "list"; } })(), calMonth:null, calDay:null, termOpen:null, homeMore:{}, newsOpen:null, lightbox:null, editNews:null, keepPhotos:[],
+  termLayout:(() => { try { return localStorage.getItem("f61-term-layout") || "list"; } catch (e){ return "list"; } })(), calMonth:null, calDay:null, termOpen:null, homeMore:{}, newsOpen:null, lightbox:null, editNews:null, keepPhotos:[], termKeep:[], termDraft:[],
   st:{period:"year", from:"", to:"", type:"all", benefit:"all", by:"terms"},
   voucher:null, pin:"", pinErr:null, lockUntil:{}, justUsed:null, showPins:{}, editPin:null, editTerm:null, editBenefit:null,
 };

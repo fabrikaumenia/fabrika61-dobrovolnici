@@ -93,6 +93,7 @@ function aTerms(){
         <span style="transform:rotate(${open?90:0}deg);transition:transform .2s;color:var(--faint)">${ico("chev")}</span></div>
       ${open ? `<div style="margin:14px 0 0 64px">
         ${t.desc ? `<p class="muted" style="font-size:14px;margin-bottom:10px;white-space:pre-line">${esc(t.desc)}</p>` : ""}
+        ${t.photos.length ? `<div class="thumbs" style="margin-bottom:12px">${t.photos.map((p, i) => `<div class="thumb"><button type="button" class="ph" data-a="photo" data-v="${t.id}" data-i="${i}" aria-label="Zväčšiť fotku ${i + 1}"><img src="${esc(p)}" alt="" loading="lazy"></button></div>`).join("")}</div>` : ""}
         <div class="label" style="margin-bottom:4px">Prihlásení dobrovoľníci</div>
         ${list.length ? list.map(p => { const v = vol(p.vId); if (!v) return ""; return `<div class="att">${avatar(v,"sm")}<div class="grow" style="font-weight:500">${esc(v.first)} ${esc(v.last)}</div>${attPill(p)}
           ${p.status === "confirmed" ? `<label class="hrs" title="Odpracované hodiny"><input class="input num" type="number" min="0" max="48" step="0.5" inputmode="decimal" data-c="phours" data-v="${p.id}" value="${p.hours ?? ""}" placeholder="${t.hours ?? "–"}" aria-label="Hodiny: ${esc(v.first)} ${esc(v.last)}"><span>h</span></label>` : ""}
@@ -119,7 +120,8 @@ function aTerms(){
           <div class="field grow"><label for="nt-hours">Dĺžka v hodinách</label><input class="input" id="nt-hours" name="hours" type="number" min="0" max="48" step="0.5" inputmode="decimal" value="${et?.hours ?? ""}" placeholder="Podľa času"></div></div>
         <label class="check"><input type="checkbox" id="nt-benefit" name="benefit" ${!et || et.benefit ? "checked" : ""}><span>Započítava sa do benefitov (úrovní). Aj keď nie, účasť sa ráta do štatistík a Dobrovoľníka mesiaca.</span></label>
         <div class="field"><label for="nt-desc">Popis</label><textarea class="input" id="nt-desc" name="desc" placeholder="Čo sa bude robiť, čo si priniesť">${esc(et?.desc || "")}</textarea></div>
-        ${et ? `<label class="check"><input type="checkbox" id="nt-notify" name="notify" ${etN ? "checked" : "disabled"}><span>Upozorniť prihlásených na zmenu${etN ? ` (${etN})` : " (nikto nie je prihlásený)"}</span></label>`
+        <div class="field"><label>Fotky <span class="muted" style="font-weight:400">(zobrazia sa v detaile termínu dole)</span></label>${photoEditor("term")}</div>
+        ${et ? `<label class="check"><input type="checkbox" id="nt-notify" name="notify" ${etN ? (isPast(et) ? "" : "checked") : "disabled"}><span>Upozorniť prihlásených na zmenu${etN ? ` (${etN})` : " (nikto nie je prihlásený)"}</span></label>`
           : `<label class="check"><input type="checkbox" id="nt-push" name="push" checked><span>Poslať dobrovoľníkom upozornenie</span></label>
         ${targetPicker()}`}
         <button class="btn btn-primary btn-block" type="submit">${et ? "Uložiť zmeny" : "Zverejniť termín"}</button>
@@ -182,10 +184,19 @@ function aPartners(){
   </div>`;
 }
 
+/* nahrávanie fotiek do príspevku (news) alebo termínu (term) */
+const photoLists = k => k === "term" ? [S.termKeep, S.termDraft] : [S.keepPhotos, S.draftPhotos];
+function photoEditor(k){
+  const photos = [].concat(...photoLists(k)), id = k === "term" ? "nt-photos" : "np-photos";
+  return `${photos.length ? `<div class="thumbs">${photos.map((p, i) => `<div class="thumb"><button type="button" class="ph" data-a="draftPhoto" data-k="${k}" data-i="${i}" aria-label="Zväčšiť fotku ${i + 1}"><img src="${esc(p)}" alt=""></button>
+      <button type="button" class="thumb-x" data-a="dropPhoto" data-k="${k}" data-i="${i}" aria-label="Odstrániť fotku ${i + 1}">${ico("x")}</button></div>`).join("")}</div>` : ""}
+    <label class="btn btn-ghost btn-sm" for="${id}" style="align-self:flex-start">${ico("camera")} Pridať fotky</label>
+    <input type="file" id="${id}" accept="image/*" multiple hidden data-c="draftPhotos" data-k="${k}">`;
+}
+
 function aNews(){
   const en = S.editNews && DB.news.find(x => x.id === S.editNews), v = k => en ? esc(en[k] || "") : "";
   const terms = DB.terms.filter(t => !isPast(t) || (en && t.id === en.termId));
-  const photos = S.keepPhotos.concat(S.draftPhotos);
   return `<div class="cols side">
     <section class="card" id="news-form"><div class="row between" style="margin-bottom:16px"><h2 style="font-size:18px">${en ? "Upraviť príspevok" : "Nový príspevok"}</h2>
         ${en ? `<button class="btn btn-ghost btn-xs" data-a="cancelEditNews">Zrušiť úpravu</button>` : ""}</div>
@@ -195,10 +206,7 @@ function aNews(){
         <div class="field"><label for="np-body">Text</label><textarea class="input" id="np-body" name="body" required rows="6">${v("body")}</textarea></div>
         <div class="field"><label for="np-term">Pripojiť termín na prihlásenie</label><select class="input" id="np-term" name="term"><option value="">Bez termínu</option>${terms.map(t => `<option value="${t.id}" ${en && en.termId === t.id ? "selected" : ""}>${fmtShort(D(t.date))} · ${esc(t.title)}</option>`).join("")}</select></div>
         <div class="field"><label>Fotky</label>
-          ${photos.length ? `<div class="thumbs">${photos.map((p, i) => `<div class="thumb"><button type="button" class="ph" data-a="draftPhoto" data-i="${i}" aria-label="Zväčšiť fotku ${i + 1}"><img src="${esc(p)}" alt=""></button>
-            <button type="button" class="thumb-x" data-a="dropPhoto" data-i="${i}" aria-label="Odstrániť fotku ${i + 1}">${ico("x")}</button></div>`).join("")}</div>` : ""}
-          <label class="btn btn-ghost btn-sm" for="np-photos" style="align-self:flex-start">${ico("camera")} Pridať fotky</label>
-          <input type="file" id="np-photos" accept="image/*" multiple hidden data-c="draftPhotos"></div>
+          ${photoEditor("news")}</div>
         ${en ? "" : `<label class="check"><input type="checkbox" id="np-push" name="push" ${S.newsKind==="help"?"checked":""}><span>Poslať dobrovoľníkom upozornenie</span></label>
         ${targetPicker()}`}
         <button class="btn btn-primary btn-block" type="submit">${en ? "Uložiť zmeny" : "Zverejniť"}</button>

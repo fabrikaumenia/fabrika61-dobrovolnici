@@ -74,7 +74,7 @@ function renderAuth(){
   return `<div class="wrap auth">${head}
     <div class="stack-lg">
       <div class="stack"><h1>Dobrovoľníci Fabriky&nbsp;61</h1>
-      <p class="muted">Sleduj svoje šichty, prihlasuj sa na podujatia a uplatňuj benefity.</p></div>
+      <p class="muted">Sleduj svoje dobrodružstvá, prihlasuj sa na podujatia a uplatňuj benefity.</p></div>
       <div class="seg" role="tablist"><button class="on" data-a="authMode" data-v="login">Prihlásenie</button><button data-a="authMode" data-v="register">Registrácia</button></div>
       <form class="stack" data-f="login">
         <div class="field"><label for="a-email">E-mail</label><input class="input" id="a-email" name="email" type="email" autocomplete="email" value="${esc(S.loginEmail || "")}" required></div>
@@ -107,7 +107,6 @@ function renderVol(){
 function vHome(m){
   const n = yearCount(m.id), {winners, max} = volunteersOfMonth();
   const up = DB.terms.filter(t => !isPast(t)).sort((a, b) => D(a.date) - D(b.date));
-  const next = up.find(t => myPart(m.id, t.id)?.status === "rsvp");
   const cells = Array.from({length:9}, (_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("");
   const labs = Array.from({length:9}, (_, i) => `<span>${[3,5,7,9].includes(i + 1) ? "Ú" + ([3,5,7,9].indexOf(i + 1) + 1) : ""}</span>`).join("");
   const iWin = winners.some(w => w.id === m.id);
@@ -124,7 +123,7 @@ function vHome(m){
       <div class="label">Rok ${YEAR}</div>
       <div class="row between" style="align-items:flex-end;margin-top:10px">
         <div class="hero-num num">${n}</div>
-        <div style="text-align:right"><div class="muted" style="font-size:13px">${pl(n,"šichta","šichty","šichiet")} tento rok</div><div style="font-size:13px">Spolu <b class="num">${totalCount(m.id)}</b></div></div>
+        <div style="text-align:right"><div class="muted" style="font-size:13px">${pl(n,"dobrodružstvo","dobrodružstvá","dobrodružstiev")} tento rok</div><div style="font-size:13px">Spolu <b class="num">${totalCount(m.id)}</b></div></div>
       </div>
       <div class="cells" aria-hidden="true">${cells}</div><div class="cells-lab" aria-hidden="true">${labs}</div>
       <p style="margin-top:14px;font-size:14px">${progressText(n)}</p>
@@ -134,7 +133,6 @@ function vHome(m){
       <div class="grow"><div class="label">Dobrovoľník mesiaca · ${MONTHS[MONTH]}</div>
       <h3>${winners.map(w => esc(w.first + " " + w.last)).join(" a ")}</h3>
       <p>${iWin ? "To si ty! " : ""}${sichty(max)} v ${MONTHS_LOC[MONTH]}</p></div></section>` : ""}
-    ${next ? `<section><div class="section-h"><h2>Moje najbližšie</h2></div><div class="card">${termRow(next, m, true)}</div></section>` : ""}
     ${homeBlock("shift", "Šichty", up.filter(t => t.type === "shift"), t => `<div>${termRow(t, m, true)}</div>`, "Zatiaľ nie sú vypísané žiadne šichty.")}
     ${homeBlock("event", "Podujatia", up.filter(t => t.type === "event"), t => `<div>${termRow(t, m, true)}</div>`, "Zatiaľ nie sú vypísané žiadne podujatia.")}
     ${homeBlock("news", "Novinky a aktuality", DB.news, postCard, "Zatiaľ žiadne novinky.")}
@@ -241,6 +239,7 @@ function renderTermV(){
       ${t.desc ? `<section><h2 style="font-size:18px;margin-bottom:8px">${t.type === "shift" ? "Čo sa bude robiť" : "O podujatí"}</h2><p style="white-space:pre-line">${esc(t.desc)}</p></section>` : ""}
       ${news.length ? `<section class="stack"><h2 style="font-size:18px">Súvisiace novinky</h2>${news.map(x => postCard(x, true)).join("")}</section>` : ""}
       <div class="acts row" style="flex-wrap:wrap;gap:10px">${termAct(t, m) || `<span class="muted fs13">Termín už prebehol.</span>`}</div>
+      ${t.photos.length ? `<section class="stack"><h2 style="font-size:18px">Fotky</h2><div class="gallery">${t.photos.map((p, i) => `<button type="button" class="ph" data-a="photo" data-v="${t.id}" data-i="${i}" aria-label="Zväčšiť fotku ${i + 1}"><img src="${esc(p)}" alt="Fotka ${i + 1} – ${esc(t.title)}" loading="lazy"></button>`).join("")}</div></section>` : ""}
     </div></div></div>`;
 }
 
@@ -285,7 +284,7 @@ function vTerms(m){
       return `<div class="term${t ? " tap" : ""}"${t ? ` data-a="openTermV" data-v="${t.id}"` : ""}><div class="datebox"><b class="num">${d.getDate()}</b><span>${MONTHS[d.getMonth()]}</span></div>
         <div class="grow">${t ? typeLabel(t) : '<span class="type shift">Šichta</span>'}<h3 style="margin-top:4px">${esc(t ? t.title : p.label)}</h3>
         <div class="meta">${d.getFullYear()} · započítané${p.source === "manual" ? " ručne" : ""}${h ? ` · ${fmtH(h)}` : ""}${t && !t.benefit ? " · mimo benefitov" : ""}</div></div></div>`; }).join("")}</div>`
-      : `<p class="empty">Zatiaľ tu nič nie je. Po prvej šichte sa tu objaví.</p>`;
+      : `<p class="empty">Zatiaľ tu nič nie je. Po prvom dobrodružstve sa tu objaví.</p>`;
   }
   return `<div class="pagehead"><h1>Termíny</h1><p>Šichty sú brigády na oprave a upratovaní Fabriky. Na podujatiach pomáhaš pri bare, vstupe alebo šatni. Do úrovne a benefitov sa započítavajú termíny označené <span class="btag" role="img" aria-label="darčekom">${ico("gift")}</span></p></div>
   <div class="stack">
@@ -332,7 +331,7 @@ function vProfile(m){
     <div class="stats s4">
       <div><b class="num">${yearCount(m.id)}</b><span>Do benefitov ${YEAR}</span></div>
       <div><b class="num">${monthCount(m.id)}</b><span>V ${MONTHS_LOC[MONTH]}</span></div>
-      <div><b class="num">${totalCount(m.id)}</b><span>Účastí spolu</span></div>
+      <div><b class="num">${totalCount(m.id)}</b><span>Dobrodružstvá spolu</span></div>
       <div><b class="num">${fmtH(confirmed(m.id).reduce((s, p) => s + hoursOf(p), 0))}</b><span>Odpracované</span></div>
     </div>
     <section><div class="section-h"><h2>Moje údaje</h2><button class="linkbtn" data-a="editSelf">Upraviť</button></div>

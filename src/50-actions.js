@@ -114,8 +114,8 @@ const A = {
   openTermV: el => { S.termOpen = el.dataset.v; S.newsOpen = null; toTop(); },
   openNews: el => { S.newsOpen = el.dataset.v; toTop(); },
   closeNews: () => { S.newsOpen = null; },
-  photo: el => { const n = DB.news.find(x => x.id === el.dataset.v); S.lightbox = {photos:n ? n.photos : [el.querySelector("img")?.src], i:+el.dataset.i || 0}; },
-  draftPhoto: el => { S.lightbox = {photos:S.keepPhotos.concat(S.draftPhotos), i:+el.dataset.i || 0}; },
+  photo: el => { const n = DB.news.find(x => x.id === el.dataset.v) || term(el.dataset.v); S.lightbox = {photos:n ? n.photos : [el.querySelector("img")?.src], i:+el.dataset.i || 0}; },
+  draftPhoto: el => { S.lightbox = {photos:[].concat(...photoLists(el.dataset.k)), i:+el.dataset.i || 0}; },
   lbClose: () => { if (Date.now() - (S.lbSwiped || 0) < 500) return "skip"; S.lightbox = null; },
   lbGo: el => { lbGo(+el.dataset.v); return "skip"; },
   closeTermV: () => { S.termOpen = null; },
@@ -161,12 +161,12 @@ const A = {
   askDel: el => { S.confirmDel = el.dataset.v; },
   cancelDel: () => { S.confirmDel = null; },
   newTermType: el => { S.newTermType = el.dataset.v; },
-  editTerm: el => { const x = term(el.dataset.v); S.editTerm = x.id; S.newTermType = x.type; S.formReset = true; S.confirmDel = null; render(); document.getElementById("term-form")?.scrollIntoView({block:"start", behavior:"smooth"}); return "skip"; },
-  cancelEditTerm: () => { S.editTerm = null; S.newTermType = "shift"; S.formReset = true; },
+  editTerm: el => { const x = term(el.dataset.v); S.editTerm = x.id; S.termKeep = [...x.photos]; S.termDraft = []; S.newTermType = x.type; S.formReset = true; S.confirmDel = null; render(); document.getElementById("term-form")?.scrollIntoView({block:"start", behavior:"smooth"}); return "skip"; },
+  cancelEditTerm: () => { S.editTerm = null; S.termKeep = []; S.termDraft = []; S.newTermType = "shift"; S.formReset = true; },
   newsKind: el => { S.newsKind = el.dataset.v; },
   editNews: el => { const n = DB.news.find(x => x.id === el.dataset.v); S.editNews = n.id; S.newsKind = n.kind; S.keepPhotos = [...n.photos]; S.draftPhotos = []; S.formReset = true; S.confirmDel = null; render(); document.getElementById("news-form")?.scrollIntoView({block:"start", behavior:"smooth"}); return "skip"; },
   cancelEditNews: () => { S.editNews = null; S.newsKind = "info"; S.keepPhotos = []; S.draftPhotos = []; S.formReset = true; },
-  dropPhoto: el => { const i = +el.dataset.i; if (i < S.keepPhotos.length) S.keepPhotos.splice(i, 1); else S.draftPhotos.splice(i - S.keepPhotos.length, 1); },
+  dropPhoto: el => { const i = +el.dataset.i, [keep, draft] = photoLists(el.dataset.k); if (i < keep.length) keep.splice(i, 1); else draft.splice(i - keep.length, 1); },
   openTerm: el => { S.openTerm = S.openTerm === el.dataset.v ? null : el.dataset.v; S.confirmDel = null; },
   openTermA: el => { S.atab = "terms"; S.openTerm = el.dataset.v; render(); document.querySelector(`[data-a="openTerm"][data-v="${el.dataset.v}"]`)?.scrollIntoView({block:"center"}); return "skip"; },
   st: el => { S.st[el.dataset.k] = el.dataset.v; },
@@ -189,7 +189,9 @@ const A = {
   attAdd: async el => { const sel = document.getElementById("add-" + el.dataset.v); if (!sel) return; const before = yearCount(sel.value);
     must(await sb.from("participations").insert({volunteer_id:sel.value, term_id:el.dataset.v, status:"confirmed", source:"manual", decided_at:new Date().toISOString()}));
     await refresh(); toast(`${vol(sel.value).first} pridaný ako účastník`); notifyConfirm(sel.value, term(el.dataset.v)?.title, before, term(el.dataset.v)?.benefit === false); },
-  delTerm: async el => { const t = term(el.dataset.v); must(await sb.from("terms").delete().eq("id", t.id)); S.confirmDel = null; await refresh(); toast(`Termín „${t.title}“ zmazaný`); },
+  delTerm: async el => { const t = term(el.dataset.v); must(await sb.from("terms").delete().eq("id", t.id)); S.confirmDel = null;
+    if (S.editTerm === t.id){ S.editTerm = null; S.termKeep = []; S.termDraft = []; S.formReset = true; }
+    await removeNewsPhotos(t.photos); await refresh(); toast(`Termín „${t.title}“ zmazaný`); },
   delPart: async el => { must(await sb.from("participations").delete().eq("id", el.dataset.v)); S.confirmDel = null; await refresh(); toast("Záznam zmazaný"); },
   delNews: async el => { const n = DB.news.find(x => x.id === el.dataset.v); must(await sb.from("news").delete().eq("id", el.dataset.v)); S.confirmDel = null;
     if (S.editNews === el.dataset.v){ S.editNews = null; S.keepPhotos = []; S.draftPhotos = []; S.formReset = true; }
@@ -267,6 +269,11 @@ document.addEventListener("keydown", e => {
   if (e.key === "Escape" && S.newsOpen){ S.newsOpen = null; render(); return; }
   if (e.key === "Enter" && e.target.matches("tr[data-a]")) e.target.click();
 });
+async function uploadTermPhotos(keep){
+  const photos = [...keep];
+  for (const ph of S.termDraft) photos.push(await uploadImage("news", `terms/${YEAR}/${rid()}.jpg`, ph));
+  return photos;
+}
 /* galéria: listovanie šípkami a potiahnutím prstom */
 function lbGo(d){ const L = S.lightbox; if (!L || L.photos.length < 2) return; L.i = (L.i + d + L.photos.length) % L.photos.length; render(); }
 let lbX = null;
@@ -291,7 +298,7 @@ document.addEventListener("change", e => {
     must(await sb.from("volunteers").update({photo_url:url}).eq("id", S.me));
     await refresh(); toast("Fotka uložená");
   }));
-  if (c === "draftPhotos") return readFiles(el.files, a => { S.draftPhotos = S.draftPhotos.concat(a).slice(0, Math.max(0, 12 - S.keepPhotos.length)); render(); });
+  if (c === "draftPhotos") return readFiles(el.files, a => { const [keep, draft] = photoLists(el.dataset.k); draft.push(...a.slice(0, Math.max(0, 20 - keep.length - draft.length))); render(); });
   if (c === "st"){ S.st[el.dataset.k] = el.value; }
   if (c === "phours") return run(async () => { const v = String(el.value).replace(",", ".").trim(), h = v === "" ? null : Math.max(0, Math.min(48, parseFloat(v)));
     must(await sb.from("participations").update({hours:Number.isNaN(h) ? null : h}).eq("id", el.dataset.v)); await refresh(); toast(h == null || Number.isNaN(h) ? "Hodiny podľa termínu" : `Uložené: ${fmtH(h)}`); });
@@ -351,15 +358,18 @@ async function handleSubmit(kind, fd, f){
       S.authMode = "login"; await enterApp(); toast("Heslo zmenené");
     }
     if (kind === "newTerm"){
-      const row = must(await sb.from("terms").insert({kind:S.newTermType, title:fd.title.trim(), date:fd.date, time_label:fd.time.trim(), description:fd.desc.trim(), capacity:parseInt(fd.cap, 10) || 10, created_by:S.me, ...termExtra(fd)}).select().single());
-      S.openTerm = row.id; f.reset(); await refresh();
+      const photos = await uploadTermPhotos([]);
+      const row = must(await sb.from("terms").insert({kind:S.newTermType, title:fd.title.trim(), date:fd.date, time_label:fd.time.trim(), description:fd.desc.trim(), capacity:parseInt(fd.cap, 10) || 10, created_by:S.me, photos, ...termExtra(fd)}).select().single());
+      S.termDraft = []; S.openTerm = row.id; f.reset(); await refresh();
       if (fd.push){ const n = await sendPush((row.kind === "shift" ? "Nová šichta: " : "Nové podujatie: ") + row.title, `${fmtShort(D(row.date))} · ${row.time_label}. Prihlás sa v aplikácii.`, targetOpts("term")); S.tgt = {mode:"all", help:[], when:[]}; toast(`Zverejnené. Upozornenie odišlo na ${n} ${pl(n,"zariadenie","zariadenia","zariadení")}.`); }
       else toast("Termín zverejnený");
     }
     if (kind === "editTerm"){
-      const id = S.editTerm, people = [...new Set(signedList(term(id)).map(p => p.vId))];
-      must(await sb.from("terms").update({kind:S.newTermType, title:fd.title.trim(), date:fd.date, time_label:fd.time.trim(), description:fd.desc.trim(), capacity:parseInt(fd.cap, 10) || 10, ...termExtra(fd)}).eq("id", id));
-      S.editTerm = null; S.newTermType = "shift"; S.openTerm = id; await refresh();
+      const id = S.editTerm, people = [...new Set(signedList(term(id)).map(p => p.vId))], oldPhotos = term(id).photos;
+      const photos = await uploadTermPhotos(S.termKeep);
+      must(await sb.from("terms").update({kind:S.newTermType, title:fd.title.trim(), date:fd.date, time_label:fd.time.trim(), description:fd.desc.trim(), capacity:parseInt(fd.cap, 10) || 10, photos, ...termExtra(fd)}).eq("id", id));
+      await removeNewsPhotos(oldPhotos.filter(p => !photos.includes(p)));
+      S.editTerm = null; S.termKeep = []; S.termDraft = []; S.newTermType = "shift"; S.openTerm = id; await refresh();
       if (fd.notify && people.length){ const n = await sendPush(`Zmena: ${fd.title.trim()}`, `${fmtShort(D(fd.date))} · ${fd.time.trim()}. Pozri si podrobnosti v aplikácii.`, {to:people, kind:"term-change"}); toast(`Zmeny uložené. Upozornenie odišlo na ${n} ${pl(n,"zariadenie","zariadenia","zariadení")}.`); }
       else toast("Zmeny uložené");
     }

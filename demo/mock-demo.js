@@ -56,7 +56,7 @@ const createClient = (() => {
   T.volunteer_admin.push({volunteer_id:v1.id, tags:["Fotí podujatia"], notes:"Spoľahlivá, vie zastrešiť šatňu."}, {volunteer_id:v3.id, tags:["Vlastné náradie"], notes:"Oslovovať na technické šichty."}, {volunteer_id:v5.id, tags:["Neplnoletý"], notes:"Pred prvou šichtou treba súhlas rodiča."});
 
   const hrs = s => { const m = /(\d{1,2})[:.](\d{2})\D+(\d{1,2})[:.](\d{2})/.exec(s || ""); if (!m) return null; let d = (+m[3] * 60 + +m[4]) - (+m[1] * 60 + +m[2]); if (d <= 0) d += 1440; return Math.round(d / 6) / 10; };
-  const tm = (kind, title, off, time, desc = "", cap = 10, benefit = true) => { const t = {id:uuid(), kind, title, date:dd(off), time_label:time, description:desc, capacity:cap, benefit, hours:hrs(time), created_at:nowIso()}; T.terms.push(t); return t; };
+  const tm = (kind, title, off, time, desc = "", cap = 10, benefit = true) => { const t = {id:uuid(), kind, title, date:dd(off), time_label:time, description:desc, capacity:cap, benefit, hours:hrs(time), photos:[], created_at:nowIso()}; T.terms.push(t); return t; };
   const past = [tm("shift","Jarné upratovanie dvora",-200,"9:00 – 13:00"), tm("shift","Vypratávanie skladu",-150,"9:00 – 14:00"), tm("event","Koncert na nádvorí",-90,"17:00 – 23:00","Bar a vstup",6,false),
     tm("shift","Oprava okien v hale B",-40,"9:00 – 14:00"), tm("event","Vernisáž: Fabrika vo fotografii",-16,"18:00 – 22:00","Šatňa a občerstvenie",4),
     tm("shift","Maľovanie veľkej haly",-9,"9:00 – 15:00","",12), tm("shift","Zateplenie dielne",-2,"9:00 – 14:00","",8)];
@@ -104,7 +104,7 @@ const createClient = (() => {
     then(res, rej){ let r; try { r = this.exec(); } catch (e){ r = {data:null, error:{message:String(e)}}; } return new Promise(ok => setTimeout(() => ok(r), 120)).then(res, rej); }
     exec(){
       const vis = RLS[this.t] || (() => true), tab = T[this.t];
-      const def = {participations:{status:"rsvp", source:"app", label:null, date:null, decided_at:null, hours:null}, terms:{benefit:true, hours:null}, benefits:{active:true}, news:{photos:[], term_id:null, body:""}};
+      const def = {participations:{status:"rsvp", source:"app", label:null, date:null, decided_at:null, hours:null}, terms:{benefit:true, hours:null, photos:[]}, benefits:{active:true}, news:{photos:[], term_id:null, body:""}};
       let out;
       if (this.op === "insert"){
         out = [].concat(this.payload).map(r => this.t === "volunteers" ? mkVol({status:"Nový", origin:"Zadal admin", gdpr_consent_at:null, ...r}) : ({id:uuid(), created_at:nowIso(), ...(def[this.t] || {}), ...r}));
