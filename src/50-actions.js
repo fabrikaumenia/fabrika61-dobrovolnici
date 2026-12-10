@@ -160,6 +160,7 @@ const A = {
   atab: el => { S.atab = el.dataset.v; S.confirmDel = null; toTop(); },
   askDel: el => { S.confirmDel = el.dataset.v; },
   cancelDel: () => { S.confirmDel = null; },
+  delCom: async el => { must(await sb.from("comments").delete().eq("id", el.dataset.v)); S.confirmDel = null; await refresh(); toast("Komentár zmazaný"); },
   newTermType: el => { S.newTermType = el.dataset.v; },
   editTerm: el => { const x = term(el.dataset.v); S.editTerm = x.id; S.termKeep = [...x.photos]; S.termDraft = []; S.newTermType = x.type; S.formReset = true; S.confirmDel = null; render(); document.getElementById("term-form")?.scrollIntoView({block:"start", behavior:"smooth"}); return "skip"; },
   cancelEditTerm: () => { S.editTerm = null; S.termKeep = []; S.termDraft = []; S.newTermType = "shift"; S.formReset = true; },
@@ -372,6 +373,11 @@ async function handleSubmit(kind, fd, f){
       S.editTerm = null; S.termKeep = []; S.termDraft = []; S.newTermType = "shift"; S.openTerm = id; await refresh();
       if (fd.notify && people.length){ const n = await sendPush(`Zmena: ${fd.title.trim()}`, `${fmtShort(D(fd.date))} · ${fd.time.trim()}. Pozri si podrobnosti v aplikácii.`, {to:people, kind:"term-change"}); toast(`Zmeny uložené. Upozornenie odišlo na ${n} ${pl(n,"zariadenie","zariadenia","zariadení")}.`); }
       else toast("Zmeny uložené");
+    }
+    if (kind === "comment"){
+      const body = (fd.body || "").trim(); if (!body) return;
+      must(await sb.from("comments").insert({[f.dataset.k === "news" ? "news_id" : "term_id"]:f.dataset.v, volunteer_id:S.me, body}));
+      f.reset(); S.formReset = true; await refresh(); toast("Komentár pridaný");
     }
     if (kind === "newPost"){
       const photos = [];

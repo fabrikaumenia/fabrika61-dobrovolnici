@@ -1,7 +1,7 @@
 /* Fabrika 61 – aplikácia pre dobrovoľníkov
    Jeden ES modul bez build kroku. Dáta sú v Supabase, stránka je statická. */
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
-import { CFG } from "./config.js?v=640fe9ed";
+import { CFG } from "./config.js?v=98fcedb9";
 
 const sb = createClient(CFG.supabaseUrl, CFG.supabaseKey, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "implicit" },
@@ -46,6 +46,7 @@ const I = {
   grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   people:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c1.8.7 3 2.6 3.5 5.5"/>',
   news:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7 9h10M7 13h10M7 17h6"/>',
+  chat:'<path d="M20 15a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2z"/>',
   bell:'<path d="M6 16v-5a6 6 0 1 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
   list:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
   chevl:'<path d="m15 6-6 6 6 6"/>',
@@ -57,7 +58,7 @@ const ico = (n, cls = "ico") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hi
 const logo = (variant = "outline") => `<svg viewBox="${variant === "outline" ? "0 0 260 110" : "0 0 258 106"}" role="img" aria-label="Fabrika 61"><use href="#logo-${variant}"/></svg>`;
 
 /* ---------- state ---------- */
-const DB = {vols:[], terms:[], parts:[], partners:[], benefits:[], uses:[], news:[], counts:{}, vom:[]};
+const DB = {vols:[], terms:[], parts:[], partners:[], benefits:[], uses:[], news:[], comments:[], counts:{}, vom:[]};
 const S = {
   screen:"loading", authMode:"login", authMsg:null, authErr:null, me:null, isAdmin:false,
   vtab:"home", termView:"upcoming", termFilter:"all",
@@ -115,8 +116,11 @@ async function loadData(){
     sb.rpc("term_counts"),
     sb.rpc("month_leaders"),
     admin ? sb.from("push_subscriptions").select("volunteer_id") : Promise.resolve({data:[]}),
+    sb.rpc("comments_feed"),
   ]);
-  const [terms, parts, partners, benefits, uses, news, vols, vadmin, pins, counts, vom, subs] = q.map(must);
+  const [terms, parts, partners, benefits, uses, news, vols, vadmin, pins, counts, vom, subs, comments] = q.map(must);
+  DB.comments = comments.map(r => ({id:r.id, newsId:r.news_id, termId:r.term_id, vId:r.volunteer_id, body:r.body, at:r.created_at,
+    author:{id:r.volunteer_id, first:r.first_name, last:r.last_name, nick:r.nick, photo:r.photo_url}}));
   DB.subs = subs.reduce((m, s) => (m[s.volunteer_id] = (m[s.volunteer_id] || 0) + 1, m), {});
   DB.terms = terms.map(tFromRow);
   DB.parts = parts.map(pFromRow);
@@ -396,9 +400,30 @@ function postCard(n, inDetail = false){
     <h3>${esc(n.title)}</h3><p class="clamp4" style="white-space:pre-line">${esc(n.body)}</p>
     <div class="row" style="gap:10px;margin-top:12px;flex-wrap:wrap">
       ${link ? `<button class="btn btn-ghost btn-sm" data-a="openTermV" data-v="${t.id}">${myPart(S.me, t.id) ? "Podrobnosti" : "Prihlásiť sa"}: ${esc(t.title)} ${ico("chev")}</button>` : ""}
-      <span class="linkbtn">Čítať ďalej</span></div>
+      <span class="linkbtn">Čítať ďalej</span>${comCount("news", n.id)}</div>
     ${photoGrid(n)}
   </article>`;
+}
+
+/* komentáre pod novinkou (kind "news") alebo termínom (kind "term") */
+const commentsOf = (kind, id) => DB.comments.filter(c => (kind === "news" ? c.newsId : c.termId) === id);
+const comCount = (kind, id) => { const n = commentsOf(kind, id).length; return n ? `<span class="ccount" title="${n} ${pl(n,"komentár","komentáre","komentárov")}">${ico("chat")}<span class="num">${n}</span></span>` : ""; };
+const fmtWhen = iso => { const d = new Date(iso); return `${d.getDate()}. ${d.getMonth() + 1}.${d.getFullYear() !== YEAR ? " " + d.getFullYear() : ""} o ${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`; };
+function commentList(kind, id){
+  return commentsOf(kind, id).map(c => { const key = "com:" + c.id, mine = c.vId === S.me;
+    return `<div class="cmt">${avatar(c.author, "sm")}<div class="grow"><div class="row between" style="gap:8px"><div><b>${esc(c.author.first)} ${esc(c.author.last)}</b> <span class="muted fs13">${fmtWhen(c.at)}</span></div>
+      ${mine || S.isAdmin ? (S.confirmDel === key ? `<span class="row" style="gap:6px"><button class="btn btn-xs" style="background:var(--bad);color:#fff" data-a="delCom" data-v="${c.id}">Zmazať</button><button class="btn btn-ghost btn-xs" data-a="cancelDel">Nechať</button></span>`
+        : `<button class="iconbtn" aria-label="Zmazať komentár" data-a="askDel" data-v="${key}">${ico("trash")}</button>`) : ""}</div>
+      <p class="cmt-body">${linkify(c.body)}</p></div></div>`; }).join("");
+}
+function commentsBlock(kind, id){
+  const list = commentList(kind, id), n = commentsOf(kind, id).length, m = me(), fid = `com-${id}`;
+  return `<section class="stack comments"><h2 style="font-size:18px">Komentáre${n ? ` <span class="muted num" style="font-weight:400">${n}</span>` : ""}</h2>
+    ${list || `<p class="muted fs13">Zatiaľ žiadne komentáre. Napíš prvý.</p>`}
+    ${m && m.status !== "Bývalý" ? `<form class="cmt-form" data-f="comment" data-k="${kind}" data-v="${id}">
+      <textarea class="input" id="${fid}" name="body" rows="2" maxlength="1000" placeholder="Napíš komentár…" aria-label="Komentár" required></textarea>
+      <button class="btn btn-primary btn-sm" type="submit">Odoslať</button></form>` : ""}
+  </section>`;
 }
 
 /* detail novinky */
@@ -413,6 +438,7 @@ function renderNewsV(){
       ${n.body ? `<p class="news-body" style="white-space:pre-line">${linkify(n.body)}</p>` : ""}
       ${t ? `<button class="btn ${isPast(t) ? "btn-ghost" : "btn-primary"} btn-block" data-a="openTermV" data-v="${t.id}">${isPast(t) || myPart(S.me, t.id) ? "Podrobnosti" : "Prihlásiť sa"}: ${esc(t.title)} ${ico("chev")}</button>` : ""}
       ${n.photos.length ? `<div class="gallery">${n.photos.map((p, i) => `<button type="button" class="ph" data-a="photo" data-v="${n.id}" data-i="${i}" aria-label="Zväčšiť fotku ${i + 1}"><img src="${esc(p)}" alt="Fotka ${i + 1} k príspevku ${esc(n.title)}" loading="lazy"></button>`).join("")}</div>` : ""}
+      ${commentsBlock("news", n.id)}
     </div></div></div>`;
 }
 
@@ -445,7 +471,7 @@ function termRow(t, m, compact = false){
   return `<div class="term tap" id="term-${t.id}" data-a="openTermV" data-v="${t.id}">
     <div class="datebox"><b class="num">${d.getDate()}</b><span>${MONTHS[d.getMonth()]}</span></div>
     <div class="grow"><div class="row" style="gap:8px;flex-wrap:wrap">${typeLabel(t)}${benefitTag(t)}</div><h3 style="margin-top:4px">${esc(t.title)}</h3>
-      <div class="meta">${DAYS[d.getDay()]} · ${esc(t.time)}${t.hours ? ` · ${fmtH(t.hours)}` : ""}${past ? "" : ` · <span class="num">${n}/${t.cap}</span> prihlásených`}</div>
+      <div class="meta">${DAYS[d.getDay()]} · ${esc(t.time)}${t.hours ? ` · ${fmtH(t.hours)}` : ""}${past ? "" : ` · <span class="num">${n}/${t.cap}</span> prihlásených`}${comCount("term", t.id)}</div>
       ${t.desc && !compact ? `<p class="desc clamp">${esc(t.desc)}</p>` : ""}
       <div class="acts">${act}<button class="linkbtn" data-a="openTermV" data-v="${t.id}">Podrobnosti</button></div></div>
     <span class="tchev" aria-hidden="true">${ico("chev")}</span></div>`;
@@ -471,6 +497,7 @@ function renderTermV(){
       ${news.length ? `<section class="stack"><h2 style="font-size:18px">Súvisiace novinky</h2>${news.map(x => postCard(x, true)).join("")}</section>` : ""}
       <div class="acts row" style="flex-wrap:wrap;gap:10px">${termAct(t, m) || `<span class="muted fs13">Termín už prebehol.</span>`}</div>
       ${t.photos.length ? `<section class="stack"><h2 style="font-size:18px">Fotky</h2><div class="gallery">${t.photos.map((p, i) => `<button type="button" class="ph" data-a="photo" data-v="${t.id}" data-i="${i}" aria-label="Zväčšiť fotku ${i + 1}"><img src="${esc(p)}" alt="Fotka ${i + 1} – ${esc(t.title)}" loading="lazy"></button>`).join("")}</div></section>` : ""}
+      ${commentsBlock("term", t.id)}
     </div></div></div>`;
 }
 
@@ -1156,6 +1183,7 @@ function aTerms(){
       ${open ? `<div style="margin:14px 0 0 64px">
         ${t.desc ? `<p class="muted" style="font-size:14px;margin-bottom:10px;white-space:pre-line">${esc(t.desc)}</p>` : ""}
         ${t.photos.length ? `<div class="thumbs" style="margin-bottom:12px">${t.photos.map((p, i) => `<div class="thumb"><button type="button" class="ph" data-a="photo" data-v="${t.id}" data-i="${i}" aria-label="Zväčšiť fotku ${i + 1}"><img src="${esc(p)}" alt="" loading="lazy"></button></div>`).join("")}</div>` : ""}
+        ${commentsOf("term", t.id).length ? `<div class="label" style="margin-bottom:4px">Komentáre</div><div class="comments" style="margin-bottom:14px">${commentList("term", t.id)}</div>` : ""}
         <div class="label" style="margin-bottom:4px">Prihlásení dobrovoľníci</div>
         ${list.length ? list.map(p => { const v = vol(p.vId); if (!v) return ""; return `<div class="att">${avatar(v,"sm")}<div class="grow" style="font-weight:500">${esc(v.first)} ${esc(v.last)}</div>${attPill(p)}
           ${p.status === "confirmed" ? `<label class="hrs" title="Odpracované hodiny"><input class="input num" type="number" min="0" max="48" step="0.5" inputmode="decimal" data-c="phours" data-v="${p.id}" value="${p.hours ?? ""}" placeholder="${t.hours ?? "–"}" aria-label="Hodiny: ${esc(v.first)} ${esc(v.last)}"><span>h</span></label>` : ""}
@@ -1278,6 +1306,7 @@ function aNews(){
         ${S.confirmDel === key ? `<span class="row" style="gap:6px"><button class="btn btn-xs" style="background:var(--bad);color:#fff" data-a="delNews" data-v="${n.id}">Zmazať</button><button class="btn btn-ghost btn-xs" data-a="cancelDel">Nechať</button></span>`
           : `<span class="row" style="gap:6px"><button class="btn btn-ghost btn-xs" data-a="editNews" data-v="${n.id}">Upraviť</button><button class="iconbtn" aria-label="Zmazať príspevok" data-a="askDel" data-v="${key}">${ico("trash")}</button></span>`}</div>
         <div style="font-weight:600;margin-top:6px">${esc(n.title)}</div><p class="muted clamp" style="font-size:14px;margin-top:4px">${esc(n.body)}</p>
+        ${commentsOf("news", n.id).length ? `<details class="comments" style="margin-top:10px"><summary class="fs13">${ico("chat")} ${commentsOf("news", n.id).length} ${pl(commentsOf("news", n.id).length,"komentár","komentáre","komentárov")}</summary>${commentList("news", n.id)}</details>` : ""}
         ${n.photos.length ? `<div class="thumbs" style="margin-top:10px">${n.photos.map((p, i) => `<div class="thumb"><button type="button" class="ph" data-a="photo" data-v="${n.id}" data-i="${i}" aria-label="Zväčšiť fotku ${i + 1}"><img src="${esc(p)}" alt="" loading="lazy"></button></div>`).join("")}</div>` : ""}</div>`; }).join("") || `<p class="empty">Zatiaľ nič.</p>`}</div></section>
   </div>`;
 }
@@ -1528,6 +1557,7 @@ const A = {
   atab: el => { S.atab = el.dataset.v; S.confirmDel = null; toTop(); },
   askDel: el => { S.confirmDel = el.dataset.v; },
   cancelDel: () => { S.confirmDel = null; },
+  delCom: async el => { must(await sb.from("comments").delete().eq("id", el.dataset.v)); S.confirmDel = null; await refresh(); toast("Komentár zmazaný"); },
   newTermType: el => { S.newTermType = el.dataset.v; },
   editTerm: el => { const x = term(el.dataset.v); S.editTerm = x.id; S.termKeep = [...x.photos]; S.termDraft = []; S.newTermType = x.type; S.formReset = true; S.confirmDel = null; render(); document.getElementById("term-form")?.scrollIntoView({block:"start", behavior:"smooth"}); return "skip"; },
   cancelEditTerm: () => { S.editTerm = null; S.termKeep = []; S.termDraft = []; S.newTermType = "shift"; S.formReset = true; },
@@ -1740,6 +1770,11 @@ async function handleSubmit(kind, fd, f){
       S.editTerm = null; S.termKeep = []; S.termDraft = []; S.newTermType = "shift"; S.openTerm = id; await refresh();
       if (fd.notify && people.length){ const n = await sendPush(`Zmena: ${fd.title.trim()}`, `${fmtShort(D(fd.date))} · ${fd.time.trim()}. Pozri si podrobnosti v aplikácii.`, {to:people, kind:"term-change"}); toast(`Zmeny uložené. Upozornenie odišlo na ${n} ${pl(n,"zariadenie","zariadenia","zariadení")}.`); }
       else toast("Zmeny uložené");
+    }
+    if (kind === "comment"){
+      const body = (fd.body || "").trim(); if (!body) return;
+      must(await sb.from("comments").insert({[f.dataset.k === "news" ? "news_id" : "term_id"]:f.dataset.v, volunteer_id:S.me, body}));
+      f.reset(); S.formReset = true; await refresh(); toast("Komentár pridaný");
     }
     if (kind === "newPost"){
       const photos = [];

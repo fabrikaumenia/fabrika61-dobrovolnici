@@ -94,6 +94,7 @@ function aTerms(){
       ${open ? `<div style="margin:14px 0 0 64px">
         ${t.desc ? `<p class="muted" style="font-size:14px;margin-bottom:10px;white-space:pre-line">${esc(t.desc)}</p>` : ""}
         ${t.photos.length ? `<div class="thumbs" style="margin-bottom:12px">${t.photos.map((p, i) => `<div class="thumb"><button type="button" class="ph" data-a="photo" data-v="${t.id}" data-i="${i}" aria-label="Zväčšiť fotku ${i + 1}"><img src="${esc(p)}" alt="" loading="lazy"></button></div>`).join("")}</div>` : ""}
+        ${commentsOf("term", t.id).length ? `<div class="label" style="margin-bottom:4px">Komentáre</div><div class="comments" style="margin-bottom:14px">${commentList("term", t.id)}</div>` : ""}
         <div class="label" style="margin-bottom:4px">Prihlásení dobrovoľníci</div>
         ${list.length ? list.map(p => { const v = vol(p.vId); if (!v) return ""; return `<div class="att">${avatar(v,"sm")}<div class="grow" style="font-weight:500">${esc(v.first)} ${esc(v.last)}</div>${attPill(p)}
           ${p.status === "confirmed" ? `<label class="hrs" title="Odpracované hodiny"><input class="input num" type="number" min="0" max="48" step="0.5" inputmode="decimal" data-c="phours" data-v="${p.id}" value="${p.hours ?? ""}" placeholder="${t.hours ?? "–"}" aria-label="Hodiny: ${esc(v.first)} ${esc(v.last)}"><span>h</span></label>` : ""}
@@ -216,6 +217,7 @@ function aNews(){
         ${S.confirmDel === key ? `<span class="row" style="gap:6px"><button class="btn btn-xs" style="background:var(--bad);color:#fff" data-a="delNews" data-v="${n.id}">Zmazať</button><button class="btn btn-ghost btn-xs" data-a="cancelDel">Nechať</button></span>`
           : `<span class="row" style="gap:6px"><button class="btn btn-ghost btn-xs" data-a="editNews" data-v="${n.id}">Upraviť</button><button class="iconbtn" aria-label="Zmazať príspevok" data-a="askDel" data-v="${key}">${ico("trash")}</button></span>`}</div>
         <div style="font-weight:600;margin-top:6px">${esc(n.title)}</div><p class="muted clamp" style="font-size:14px;margin-top:4px">${esc(n.body)}</p>
+        ${commentsOf("news", n.id).length ? `<details class="comments" style="margin-top:10px"><summary class="fs13">${ico("chat")} ${commentsOf("news", n.id).length} ${pl(commentsOf("news", n.id).length,"komentár","komentáre","komentárov")}</summary>${commentList("news", n.id)}</details>` : ""}
         ${n.photos.length ? `<div class="thumbs" style="margin-top:10px">${n.photos.map((p, i) => `<div class="thumb"><button type="button" class="ph" data-a="photo" data-v="${n.id}" data-i="${i}" aria-label="Zväčšiť fotku ${i + 1}"><img src="${esc(p)}" alt="" loading="lazy"></button></div>`).join("")}</div>` : ""}</div>`; }).join("") || `<p class="empty">Zatiaľ nič.</p>`}</div></section>
   </div>`;
 }

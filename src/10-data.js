@@ -43,8 +43,11 @@ async function loadData(){
     sb.rpc("term_counts"),
     sb.rpc("month_leaders"),
     admin ? sb.from("push_subscriptions").select("volunteer_id") : Promise.resolve({data:[]}),
+    sb.rpc("comments_feed"),
   ]);
-  const [terms, parts, partners, benefits, uses, news, vols, vadmin, pins, counts, vom, subs] = q.map(must);
+  const [terms, parts, partners, benefits, uses, news, vols, vadmin, pins, counts, vom, subs, comments] = q.map(must);
+  DB.comments = comments.map(r => ({id:r.id, newsId:r.news_id, termId:r.term_id, vId:r.volunteer_id, body:r.body, at:r.created_at,
+    author:{id:r.volunteer_id, first:r.first_name, last:r.last_name, nick:r.nick, photo:r.photo_url}}));
   DB.subs = subs.reduce((m, s) => (m[s.volunteer_id] = (m[s.volunteer_id] || 0) + 1, m), {});
   DB.terms = terms.map(tFromRow);
   DB.parts = parts.map(pFromRow);

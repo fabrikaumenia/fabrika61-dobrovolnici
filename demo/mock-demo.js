@@ -36,7 +36,7 @@ const createClient = (() => {
   return c.toDataURL("image/jpeg", .82);
 }
 
-  const T = {volunteers:[], volunteer_admin:[], terms:[], participations:[], partners:[], partner_pins:[], benefits:[], benefit_uses:[], news:[], push_subscriptions:[]};
+  const T = {volunteers:[], volunteer_admin:[], terms:[], participations:[], partners:[], partner_pins:[], benefits:[], benefit_uses:[], news:[], comments:[], push_subscriptions:[]};
   const mkVol = o => ({id:uuid(), user_id:null, code:"F61-" + Math.random().toString(16).slice(2, 8).toUpperCase(), first_name:"", last_name:"", nick:null, birthday:null, city:null,
     email:"", phone:null, age_group:null, avail_days:[], avail_days_other:null, day_parts:[], day_parts_other:null, contact_freq:[], contact_freq_other:null, channels:[],
     channels_other:null, social_link:null, help_forms:[], help_other:null, hobbies:[], hobbies_other:null, benefit_ideas:null, sources:[], sources_other:null,
@@ -85,6 +85,10 @@ const createClient = (() => {
     {id:uuid(), kind:"info", title:"Dielňa je zateplená", body:"Za dve šichty sme spolu zateplili celú dielňu. V zime v nej budeme môcť robiť workshopy.", term_id:null, photos:[ph[3]], created_at:dd(-2) + "T18:00:00Z"},
     {id:uuid(), kind:"photos", title:"Vernisáž v obrazoch", body:"Ďakujeme všetkým, ktorí pomáhali so šatňou a občerstvením.", term_id:null, photos:[ph[0],ph[1],ph[2],ph[3]], created_at:dd(-15) + "T10:00:00Z"});
 
+  { const hn = T.news[0], up0 = up[0];
+    T.comments.push({id:uuid(), news_id:hn.id, term_id:null, volunteer_id:v1.id, body:"Prídem aj so sestrou, berieme vlastné rukavice.", created_at:dd(-1) + "T10:15:00Z"},
+      {id:uuid(), news_id:hn.id, term_id:null, volunteer_id:v3.id, body:"Môžem doniesť fúrik.", created_at:dd(-1) + "T12:40:00Z"},
+      {id:uuid(), news_id:null, term_id:up0.id, volunteer_id:v2.id, body:"Bude aj obed alebo si máme niečo zobrať?", created_at:dd(-1) + "T18:05:00Z"}); }
   let session = null; const subs = []; const files = {};
   const emit = ev => setTimeout(() => subs.forEach(f => f(ev, session)), 0);
   const userOf = uid => ({id:uid, email:T.volunteers.find(v => v.user_id === uid)?.email});
@@ -138,6 +142,7 @@ const createClient = (() => {
       const max = Math.max(0, ...Object.values(c));
       return {data:Object.entries(c).filter(([, n]) => n === max && max > 0).map(([id, n]) => { const v = T.volunteers.find(x => x.id === id); return {volunteer_id:id, first_name:v.first_name, last_name:v.last_name, nick:v.nick, photo_url:v.photo_url, n}; }), error:null};
     }
+    if (fn === "comments_feed") return {data:T.comments.slice().sort((a, b) => a.created_at < b.created_at ? -1 : 1).map(c => { const v = T.volunteers.find(x => x.id === c.volunteer_id) || {}; return {...c, first_name:v.first_name, last_name:v.last_name, nick:v.nick, photo_url:v.photo_url}; }), error:null};
     if (fn === "registration_check"){
       const np = p => { const d = String(p || "").replace(/\D/g, ""); return d.length >= 9 ? d.slice(-9) : ""; };
       const mask = e => { const [l, dom] = e.split("@"); return l.slice(0, l.length <= 3 ? 1 : 2) + "•••@" + dom; };
