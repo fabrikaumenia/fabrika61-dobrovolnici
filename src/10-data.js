@@ -46,7 +46,7 @@ async function loadData(){
     sb.rpc("comments_feed"),
   ]);
   const [terms, parts, partners, benefits, uses, news, vols, vadmin, pins, counts, vom, subs, comments] = q.map(must);
-  DB.comments = comments.map(r => ({id:r.id, newsId:r.news_id, termId:r.term_id, vId:r.volunteer_id, body:r.body, at:r.created_at,
+  DB.comments = comments.map(r => ({id:r.id, newsId:r.news_id, termId:r.term_id, vId:r.volunteer_id, body:r.body, at:r.created_at, edited:r.edited_at || null,
     author:{id:r.volunteer_id, first:r.first_name, last:r.last_name, nick:r.nick, photo:r.photo_url}}));
   DB.subs = subs.reduce((m, s) => (m[s.volunteer_id] = (m[s.volunteer_id] || 0) + 1, m), {});
   DB.terms = terms.map(tFromRow);

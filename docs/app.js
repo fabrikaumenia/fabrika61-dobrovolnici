@@ -1,7 +1,7 @@
 /* Fabrika 61 – aplikácia pre dobrovoľníkov
    Jeden ES modul bez build kroku. Dáta sú v Supabase, stránka je statická. */
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
-import { CFG } from "./config.js?v=98fcedb9";
+import { CFG } from "./config.js?v=e97c01ac";
 
 const sb = createClient(CFG.supabaseUrl, CFG.supabaseKey, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "implicit" },
@@ -46,6 +46,7 @@ const I = {
   grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   people:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c1.8.7 3 2.6 3.5 5.5"/>',
   news:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7 9h10M7 13h10M7 17h6"/>',
+  pen:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
   chat:'<path d="M20 15a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2z"/>',
   bell:'<path d="M6 16v-5a6 6 0 1 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
   list:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
@@ -66,7 +67,7 @@ const S = {
   scanVol:null, scanTerm:null, newsKind:"info", newTermType:"shift", draftPhotos:[],
   pushOn:false, pushAsk:false, pushIosHint:false, toast:null, busy:0, tgt:{mode:"all", help:[], when:[]},
   form:null, flt:null, sort:{k:"year", dir:-1}, showFilters:false, exportOpen:false, exportKind:"vols", exportCols:null, copyText:null,
-  termLayout:(() => { try { return localStorage.getItem("f61-term-layout") || "list"; } catch (e){ return "list"; } })(), calMonth:null, calDay:null, termOpen:null, homeMore:{}, newsOpen:null, lightbox:null, editNews:null, keepPhotos:[], termKeep:[], termDraft:[],
+  termLayout:(() => { try { return localStorage.getItem("f61-term-layout") || "list"; } catch (e){ return "list"; } })(), calMonth:null, calDay:null, termOpen:null, homeMore:{}, newsOpen:null, lightbox:null, editNews:null, keepPhotos:[], editCom:null, termKeep:[], termDraft:[],
   st:{period:"year", from:"", to:"", type:"all", benefit:"all", by:"terms"},
   voucher:null, pin:"", pinErr:null, lockUntil:{}, justUsed:null, showPins:{}, editPin:null, editTerm:null, editBenefit:null,
 };
@@ -119,7 +120,7 @@ async function loadData(){
     sb.rpc("comments_feed"),
   ]);
   const [terms, parts, partners, benefits, uses, news, vols, vadmin, pins, counts, vom, subs, comments] = q.map(must);
-  DB.comments = comments.map(r => ({id:r.id, newsId:r.news_id, termId:r.term_id, vId:r.volunteer_id, body:r.body, at:r.created_at,
+  DB.comments = comments.map(r => ({id:r.id, newsId:r.news_id, termId:r.term_id, vId:r.volunteer_id, body:r.body, at:r.created_at, edited:r.edited_at || null,
     author:{id:r.volunteer_id, first:r.first_name, last:r.last_name, nick:r.nick, photo:r.photo_url}}));
   DB.subs = subs.reduce((m, s) => (m[s.volunteer_id] = (m[s.volunteer_id] || 0) + 1, m), {});
   DB.terms = terms.map(tFromRow);
@@ -412,9 +413,12 @@ const fmtWhen = iso => { const d = new Date(iso); return `${d.getDate()}. ${d.ge
 function commentList(kind, id){
   return commentsOf(kind, id).map(c => { const key = "com:" + c.id, mine = c.vId === S.me;
     return `<div class="cmt">${avatar(c.author, "sm")}<div class="grow"><div class="row between" style="gap:8px"><div><b>${esc(c.author.first)} ${esc(c.author.last)}</b> <span class="muted fs13">${fmtWhen(c.at)}</span></div>
-      ${mine || S.isAdmin ? (S.confirmDel === key ? `<span class="row" style="gap:6px"><button class="btn btn-xs" style="background:var(--bad);color:#fff" data-a="delCom" data-v="${c.id}">Zmazať</button><button class="btn btn-ghost btn-xs" data-a="cancelDel">Nechať</button></span>`
-        : `<button class="iconbtn" aria-label="Zmazať komentár" data-a="askDel" data-v="${key}">${ico("trash")}</button>`) : ""}</div>
-      <p class="cmt-body">${linkify(c.body)}</p></div></div>`; }).join("");
+      ${S.editCom === c.id ? "" : mine || S.isAdmin ? (S.confirmDel === key ? `<span class="row" style="gap:6px"><button class="btn btn-xs" style="background:var(--bad);color:#fff" data-a="delCom" data-v="${c.id}">Zmazať</button><button class="btn btn-ghost btn-xs" data-a="cancelDel">Nechať</button></span>`
+        : `<span class="row" style="gap:2px">${mine ? `<button class="iconbtn" aria-label="Upraviť komentár" data-a="editCom" data-v="${c.id}">${ico("pen")}</button>` : ""}<button class="iconbtn" aria-label="Zmazať komentár" data-a="askDel" data-v="${key}">${ico("trash")}</button></span>`) : ""}</div>
+      ${S.editCom === c.id ? `<form class="cmt-form cmt-edit" data-f="editComment" data-v="${c.id}">
+          <textarea class="input" id="ecom-${c.id}" name="body" rows="3" maxlength="1000" aria-label="Upraviť komentár" required>${esc(c.body)}</textarea>
+          <div class="row" style="gap:6px"><button class="btn btn-primary btn-sm" type="submit">Uložiť</button><button class="btn btn-ghost btn-sm" type="button" data-a="cancelEditCom">Zrušiť</button></div></form>`
+        : `<p class="cmt-body">${linkify(c.body)}${c.edited ? ` <span class="muted fs13">(upravené)</span>` : ""}</p>`}</div></div>`; }).join("");
 }
 function commentsBlock(kind, id){
   const list = commentList(kind, id), n = commentsOf(kind, id).length, m = me(), fid = `com-${id}`;
@@ -1557,6 +1561,8 @@ const A = {
   atab: el => { S.atab = el.dataset.v; S.confirmDel = null; toTop(); },
   askDel: el => { S.confirmDel = el.dataset.v; },
   cancelDel: () => { S.confirmDel = null; },
+  editCom: el => { S.editCom = el.dataset.v; S.confirmDel = null; S.formReset = true; render(); const t = document.getElementById("ecom-" + el.dataset.v); if (t){ t.focus(); t.setSelectionRange(t.value.length, t.value.length); } return "skip"; },
+  cancelEditCom: () => { S.editCom = null; S.formReset = true; },
   delCom: async el => { must(await sb.from("comments").delete().eq("id", el.dataset.v)); S.confirmDel = null; await refresh(); toast("Komentár zmazaný"); },
   newTermType: el => { S.newTermType = el.dataset.v; },
   editTerm: el => { const x = term(el.dataset.v); S.editTerm = x.id; S.termKeep = [...x.photos]; S.termDraft = []; S.newTermType = x.type; S.formReset = true; S.confirmDel = null; render(); document.getElementById("term-form")?.scrollIntoView({block:"start", behavior:"smooth"}); return "skip"; },
@@ -1775,6 +1781,11 @@ async function handleSubmit(kind, fd, f){
       const body = (fd.body || "").trim(); if (!body) return;
       must(await sb.from("comments").insert({[f.dataset.k === "news" ? "news_id" : "term_id"]:f.dataset.v, volunteer_id:S.me, body}));
       f.reset(); S.formReset = true; await refresh(); toast("Komentár pridaný");
+    }
+    if (kind === "editComment"){
+      const body = (fd.body || "").trim(); if (!body) return;
+      must(await sb.from("comments").update({body, edited_at:new Date().toISOString()}).eq("id", f.dataset.v));
+      S.editCom = null; await refresh(); toast("Komentár upravený");
     }
     if (kind === "newPost"){
       const photos = [];

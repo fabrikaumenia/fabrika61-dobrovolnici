@@ -142,7 +142,7 @@ const createClient = (() => {
       const max = Math.max(0, ...Object.values(c));
       return {data:Object.entries(c).filter(([, n]) => n === max && max > 0).map(([id, n]) => { const v = T.volunteers.find(x => x.id === id); return {volunteer_id:id, first_name:v.first_name, last_name:v.last_name, nick:v.nick, photo_url:v.photo_url, n}; }), error:null};
     }
-    if (fn === "comments_feed") return {data:T.comments.slice().sort((a, b) => a.created_at < b.created_at ? -1 : 1).map(c => { const v = T.volunteers.find(x => x.id === c.volunteer_id) || {}; return {...c, first_name:v.first_name, last_name:v.last_name, nick:v.nick, photo_url:v.photo_url}; }), error:null};
+    if (fn === "comments_feed") return {data:T.comments.slice().sort((a, b) => a.created_at < b.created_at ? -1 : 1).map(c => { const v = T.volunteers.find(x => x.id === c.volunteer_id) || {}; return {edited_at:null, ...c, first_name:v.first_name, last_name:v.last_name, nick:v.nick, photo_url:v.photo_url}; }), error:null};
     if (fn === "registration_check"){
       const np = p => { const d = String(p || "").replace(/\D/g, ""); return d.length >= 9 ? d.slice(-9) : ""; };
       const mask = e => { const [l, dom] = e.split("@"); return l.slice(0, l.length <= 3 ? 1 : 2) + "•••@" + dom; };

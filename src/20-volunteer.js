@@ -177,9 +177,12 @@ const fmtWhen = iso => { const d = new Date(iso); return `${d.getDate()}. ${d.ge
 function commentList(kind, id){
   return commentsOf(kind, id).map(c => { const key = "com:" + c.id, mine = c.vId === S.me;
     return `<div class="cmt">${avatar(c.author, "sm")}<div class="grow"><div class="row between" style="gap:8px"><div><b>${esc(c.author.first)} ${esc(c.author.last)}</b> <span class="muted fs13">${fmtWhen(c.at)}</span></div>
-      ${mine || S.isAdmin ? (S.confirmDel === key ? `<span class="row" style="gap:6px"><button class="btn btn-xs" style="background:var(--bad);color:#fff" data-a="delCom" data-v="${c.id}">Zmazať</button><button class="btn btn-ghost btn-xs" data-a="cancelDel">Nechať</button></span>`
-        : `<button class="iconbtn" aria-label="Zmazať komentár" data-a="askDel" data-v="${key}">${ico("trash")}</button>`) : ""}</div>
-      <p class="cmt-body">${linkify(c.body)}</p></div></div>`; }).join("");
+      ${S.editCom === c.id ? "" : mine || S.isAdmin ? (S.confirmDel === key ? `<span class="row" style="gap:6px"><button class="btn btn-xs" style="background:var(--bad);color:#fff" data-a="delCom" data-v="${c.id}">Zmazať</button><button class="btn btn-ghost btn-xs" data-a="cancelDel">Nechať</button></span>`
+        : `<span class="row" style="gap:2px">${mine ? `<button class="iconbtn" aria-label="Upraviť komentár" data-a="editCom" data-v="${c.id}">${ico("pen")}</button>` : ""}<button class="iconbtn" aria-label="Zmazať komentár" data-a="askDel" data-v="${key}">${ico("trash")}</button></span>`) : ""}</div>
+      ${S.editCom === c.id ? `<form class="cmt-form cmt-edit" data-f="editComment" data-v="${c.id}">
+          <textarea class="input" id="ecom-${c.id}" name="body" rows="3" maxlength="1000" aria-label="Upraviť komentár" required>${esc(c.body)}</textarea>
+          <div class="row" style="gap:6px"><button class="btn btn-primary btn-sm" type="submit">Uložiť</button><button class="btn btn-ghost btn-sm" type="button" data-a="cancelEditCom">Zrušiť</button></div></form>`
+        : `<p class="cmt-body">${linkify(c.body)}${c.edited ? ` <span class="muted fs13">(upravené)</span>` : ""}</p>`}</div></div>`; }).join("");
 }
 function commentsBlock(kind, id){
   const list = commentList(kind, id), n = commentsOf(kind, id).length, m = me(), fid = `com-${id}`;

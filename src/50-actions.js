@@ -160,6 +160,8 @@ const A = {
   atab: el => { S.atab = el.dataset.v; S.confirmDel = null; toTop(); },
   askDel: el => { S.confirmDel = el.dataset.v; },
   cancelDel: () => { S.confirmDel = null; },
+  editCom: el => { S.editCom = el.dataset.v; S.confirmDel = null; S.formReset = true; render(); const t = document.getElementById("ecom-" + el.dataset.v); if (t){ t.focus(); t.setSelectionRange(t.value.length, t.value.length); } return "skip"; },
+  cancelEditCom: () => { S.editCom = null; S.formReset = true; },
   delCom: async el => { must(await sb.from("comments").delete().eq("id", el.dataset.v)); S.confirmDel = null; await refresh(); toast("Komentár zmazaný"); },
   newTermType: el => { S.newTermType = el.dataset.v; },
   editTerm: el => { const x = term(el.dataset.v); S.editTerm = x.id; S.termKeep = [...x.photos]; S.termDraft = []; S.newTermType = x.type; S.formReset = true; S.confirmDel = null; render(); document.getElementById("term-form")?.scrollIntoView({block:"start", behavior:"smooth"}); return "skip"; },
@@ -378,6 +380,11 @@ async function handleSubmit(kind, fd, f){
       const body = (fd.body || "").trim(); if (!body) return;
       must(await sb.from("comments").insert({[f.dataset.k === "news" ? "news_id" : "term_id"]:f.dataset.v, volunteer_id:S.me, body}));
       f.reset(); S.formReset = true; await refresh(); toast("Komentár pridaný");
+    }
+    if (kind === "editComment"){
+      const body = (fd.body || "").trim(); if (!body) return;
+      must(await sb.from("comments").update({body, edited_at:new Date().toISOString()}).eq("id", f.dataset.v));
+      S.editCom = null; await refresh(); toast("Komentár upravený");
     }
     if (kind === "newPost"){
       const photos = [];
