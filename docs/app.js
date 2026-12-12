@@ -1,7 +1,7 @@
 /* Fabrika 61 – aplikácia pre dobrovoľníkov
    Jeden ES modul bez build kroku. Dáta sú v Supabase, stránka je statická. */
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
-import { CFG } from "./config.js?v=45e10403";
+import { CFG } from "./config.js?v=aa92fd5d";
 
 const sb = createClient(CFG.supabaseUrl, CFG.supabaseKey, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "implicit" },
@@ -676,7 +676,7 @@ setInterval(() => {
 const G_COLS = 18, G_ROWS = 22, G_HEAD = 3;           // ihrisko 18 × 22 políčok + pás so skóre
 const G_FOOD = 10, G_START = 150, G_MIN = 100;        // 10 bodov za kúsok; krok 150 ms, každý kúsok o 1 ms rýchlejšie
 const G_BONUS_EVERY = 5, G_BONUS_TICKS = 40;          // bonus po každom 5. kúsku, zmizne po 40 krokoch
-const LCD = {bg:"#b7c58f", ghost:"#adbb85", px:"#27301c"};
+const LCD = {bg:"#141310", ghost:"#201f1a", px:"#EAC51E"};            // tmavý displej, žltý hadík (farba Fabriky)
 const DIRS = {up:[0, -1], down:[0, 1], left:[-1, 0], right:[1, 0]};
 
 /* rebríček */

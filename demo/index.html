@@ -393,31 +393,31 @@ table.stats-t tr.sum td{border-top:2px solid var(--line-strong);cursor:default}
 .note{font-size:12.5px;color:var(--muted);border-left:2px solid var(--accent);padding:2px 0 2px 12px}
 
 /* hra Hadík 61 */
-.g-promo{background:#b7c58f;color:#27301c;border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:16px;box-shadow:inset 0 0 0 1px rgba(39,48,28,.15)}
+.g-promo{background:#141310;color:#EAC51E;border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:16px;box-shadow:inset 0 0 0 1px rgba(234,197,30,.15)}
 .g-mini svg{display:block;width:100%;height:auto;max-height:64px}
 .g-best{font-size:40px;font-weight:700;line-height:1.1;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
-.g-play{background:#27301c;color:#b7c58f}
+.g-play{background:#EAC51E;color:#141310}
 .g-row{gap:12px}
 .g-row.me{background:var(--accent-soft)}
 .g-rank{width:28px;color:var(--muted);font-size:14px;flex:none}
 .g-crown .ico{width:15px;height:15px;color:#B8960F;vertical-align:-2px}
 .ell{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 body.game-open{overflow:hidden}
-#game{position:fixed;inset:0;z-index:100;background:#1C1B19;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 8px) 16px calc(env(safe-area-inset-bottom,0px) + 8px);touch-action:none;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#game .g-top{width:100%;max-width:520px;display:flex;align-items:center;justify-content:space-between;color:#b7c58f}
+#game{position:fixed;inset:0;z-index:100;background:#0B0B0A;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 8px) 16px calc(env(safe-area-inset-bottom,0px) + 8px);touch-action:none;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#game .g-top{width:100%;max-width:520px;display:flex;align-items:center;justify-content:space-between;color:#EAC51E}
 #game .g-title{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-weight:700;letter-spacing:.2em;font-size:14px}
-#game .g-x{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#b7c58f;background:rgba(183,197,143,.12)}
-#game .g-lcd{position:relative;padding:10px;border-radius:14px;background:#b7c58f;box-shadow:inset 0 0 0 3px #8f9c6c,0 0 0 6px #2c2b28}
+#game .g-x{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#EAC51E;background:rgba(234,197,30,.12)}
+#game .g-lcd{position:relative;padding:10px;border-radius:14px;background:#141310;box-shadow:inset 0 0 0 3px #2c2b26,0 0 0 6px #2c2b28}
 #game canvas{display:block;image-rendering:pixelated}
-#game .g-msg{position:absolute;inset:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;color:#27301c;background:rgba(183,197,143,.86);font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;text-transform:uppercase;letter-spacing:.06em;font-size:14px;padding:16px}
+#game .g-msg{position:absolute;inset:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;color:#EAC51E;background:rgba(20,19,16,.88);font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;text-transform:uppercase;letter-spacing:.06em;font-size:14px;padding:16px}
 #game .g-msg[hidden]{display:none}
 #game .g-msg b{font-size:26px;letter-spacing:.14em}
 #game .g-msg .g-score{font-size:44px;font-weight:700}
 #game .g-msg .g-small{font-size:12px;text-transform:none;letter-spacing:0}
 #game .g-btns{display:flex;flex-direction:column;gap:10px;margin-top:8px;width:100%;max-width:220px}
-#game .g-btns button{height:46px;border:3px solid #27301c;border-radius:6px;font:inherit;font-weight:700;color:#27301c;text-transform:uppercase}
-#game .g-btns button:first-child{background:#27301c;color:#b7c58f}
-#game .g-hint{color:rgba(183,197,143,.6);font-size:12px;text-align:center;margin:0}
+#game .g-btns button{height:46px;border:3px solid #EAC51E;border-radius:6px;font:inherit;font-weight:700;color:#EAC51E;text-transform:uppercase}
+#game .g-btns button:first-child{background:#EAC51E;color:#141310}
+#game .g-hint{color:rgba(234,197,30,.6);font-size:12px;text-align:center;margin:0}
 </style>
 
 </head><body>
@@ -1351,7 +1351,7 @@ setInterval(() => {
 const G_COLS = 18, G_ROWS = 22, G_HEAD = 3;           // ihrisko 18 × 22 políčok + pás so skóre
 const G_FOOD = 10, G_START = 150, G_MIN = 100;        // 10 bodov za kúsok; krok 150 ms, každý kúsok o 1 ms rýchlejšie
 const G_BONUS_EVERY = 5, G_BONUS_TICKS = 40;          // bonus po každom 5. kúsku, zmizne po 40 krokoch
-const LCD = {bg:"#b7c58f", ghost:"#adbb85", px:"#27301c"};
+const LCD = {bg:"#141310", ghost:"#201f1a", px:"#EAC51E"};            // tmavý displej, žltý hadík (farba Fabriky)
 const DIRS = {up:[0, -1], down:[0, 1], left:[-1, 0], right:[1, 0]};
 
 /* rebríček */
