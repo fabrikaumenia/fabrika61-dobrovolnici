@@ -53,13 +53,16 @@ const I = {
   chevl:'<path d="m15 6-6 6 6 6"/>',
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  game:'<rect x="2.5" y="7" width="19" height="11" rx="4"/><path d="M7 10.5v4M5 12.5h4"/><circle cx="15.5" cy="11.5" r=".6"/><circle cx="18" cy="13.5" r=".6"/>',
+  play:'<path d="M8 5.5v13l10.5-6.5z"/>',
+  trophy:'<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4.5v1.5A3 3 0 0 0 8 10.5M16 6h3.5v1.5a3 3 0 0 1-3.5 3M12 13v4M8 20h8M9.5 17h5v3h-5z"/>',
   shield:'<path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"/>',
 };
 const ico = (n, cls = "ico") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 const logo = (variant = "outline") => `<svg viewBox="${variant === "outline" ? "0 0 260 110" : "0 0 258 106"}" role="img" aria-label="Fabrika 61"><use href="#logo-${variant}"/></svg>`;
 
 /* ---------- state ---------- */
-const DB = {vols:[], terms:[], parts:[], partners:[], benefits:[], uses:[], news:[], comments:[], counts:{}, vom:[]};
+const DB = {game:[], vols:[], terms:[], parts:[], partners:[], benefits:[], uses:[], news:[], comments:[], counts:{}, vom:[]};
 const S = {
   screen:"loading", authMode:"login", authMsg:null, authErr:null, me:null, isAdmin:false,
   vtab:"home", termView:"upcoming", termFilter:"all",
