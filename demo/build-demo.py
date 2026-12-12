@@ -13,7 +13,7 @@ patch("async function disablePush(){", "async function disablePush(){\n  if (win
 patch("async function downloadXlsx(t, sheet, file){", 'async function downloadXlsx(t, sheet, file){\n  if (window.__DEMO){ toast("V ukážke sa súbor nesťahuje. Skutočná aplikácia stiahne .xlsx."); return; }')
 patch("async function startScan(){", 'async function startScan(){\n  if (window.__DEMO){ toast("V ukážke kamera nebeží. Vyber dobrovoľníka ručne."); return; }')
 mock = (ROOT / "demo" / "mock-demo.js").read_text()
-head = (ROOT / "styles.html").read_text().replace("<title>Fabrika 61 – Dobrovoľníci</title>", "<title>Fabrika 61 Dobrovoľníci</title>")
+head = (ROOT / "styles.html").read_text().replace("<title>Fabrika 61 – Dobrovoľníci</title>", "<title>Fabrika 61 Dobrovoľníci</title>\n<meta name=\"claude:search\" content=\"Klikací prototyp mobilnej aplikácie pre dobrovoľníkov kultúrneho centra s vymyslenými dátami. Dá sa prihlásiť ako rôzni dobrovoľníci alebo admin, prezerať šichty, podujatia, novinky a benefity a zahrať si retro hru hadík s rebríčkom. Minimalistický čierno-bielo-žltý dizajn.\">")
 logo = (ROOT / "logo-symbols.html").read_text()
 html = f"""<!DOCTYPE html>
 <html lang="sk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">

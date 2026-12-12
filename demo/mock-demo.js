@@ -36,11 +36,11 @@ const createClient = (() => {
   return c.toDataURL("image/jpeg", .82);
 }
 
-  const T = {volunteers:[], volunteer_admin:[], terms:[], participations:[], partners:[], partner_pins:[], benefits:[], benefit_uses:[], news:[], comments:[], push_subscriptions:[]};
+  const T = {volunteers:[], volunteer_admin:[], terms:[], participations:[], partners:[], partner_pins:[], benefits:[], benefit_uses:[], news:[], comments:[], push_subscriptions:[], game_scores:[]};
   const mkVol = o => ({id:uuid(), user_id:null, code:"F61-" + Math.random().toString(16).slice(2, 8).toUpperCase(), first_name:"", last_name:"", nick:null, birthday:null, city:null,
     email:"", phone:null, age_group:null, avail_days:[], avail_days_other:null, day_parts:[], day_parts_other:null, contact_freq:[], contact_freq_other:null, channels:[],
     channels_other:null, social_link:null, help_forms:[], help_other:null, hobbies:[], hobbies_other:null, benefit_ideas:null, sources:[], sources_other:null,
-    photo_consent:true, gdpr_consent_at:nowIso(), photo_url:null, status:"Aktívny", role:"volunteer", prior_count:0, origin:"Google formulár", push_enabled:true, created_at:nowIso(), ...o});
+    photo_consent:true, gdpr_consent_at:nowIso(), photo_url:null, status:"Aktívny", role:"volunteer", prior_count:0, origin:"Google formulár", push_enabled:true, game_push:true, created_at:nowIso(), ...o});
   const V = (key, first, last, o) => { const v = mkVol({user_id:"u-" + key, first_name:first, last_name:last, email:`${key}@example.sk`, ...o}); T.volunteers.push(v); return v; };
   const vA = V("spravca", "Správca", "Fabriky", {role:"admin", nick:"Admin", city:"Partizánske", phone:"0911 000 100", age_group:"31 – 45", avail_days:["Víkendy"], help_forms:["Produkcia"], hobbies:["Umenie a kultúra"], sources:["Kamaráti, rodina, známi"], birthday:"10. 10.", created_at:"2024-01-10T10:00:00Z"});
   const v1 = V("zuzana", "Zuzana", "Kováčová", {nick:"Zuzka", birthday:"14. 3.", city:"Partizánske", phone:"0911 000 101", age_group:"26 – 30", avail_days:["Víkendy"], day_parts:["Doobeda","Celý deň"], contact_freq:["Vždy, keď budete potrebovať pomoc"], channels:["E-mail","Instagram"], social_link:"instagram.com/zuzka.ukazka", help_forms:["Manuálne práce","Foto / video"], hobbies:["Umenie a kultúra","Cestovanie"], benefit_ideas:"Workshop fotografie pre dobrovoľníkov", sources:["Kamaráti, rodina, známi"], prior_count:14, created_at:"2024-04-12T10:00:00Z"});
@@ -133,6 +133,10 @@ const createClient = (() => {
       return {data:out, error:null};
     }
   }
+  // hra: vymyslené výsledky (tento a minulý mesiac)
+  { const prevM = new Date(); prevM.setDate(1); prevM.setMonth(prevM.getMonth() - 1);
+    const G = (v, score, d) => T.game_scores.push({volunteer_id:v.id, score, seconds:90, created_at:d.toISOString()});
+    [[v1, 340, 420], [v3, 510, 280], [v5, 260, 610], [v6, 190, 150], [v2, 120, 0]].forEach(([v, now, prev]) => { G(v, now, new Date()); if (prev) G(v, prev, prevM); }); }
   const rpc = async (fn, a) => {
     await new Promise(r => setTimeout(r, 120));
     if (fn === "term_counts"){ const m = {}; T.participations.filter(p => p.term_id && p.status !== "cancelled").forEach(p => m[p.term_id] = (m[p.term_id] || 0) + 1); return {data:Object.entries(m).map(([term_id, signed]) => ({term_id, signed})), error:null}; }
@@ -141,6 +145,19 @@ const createClient = (() => {
       T.participations.filter(p => p.status === "confirmed" && String(dateOf(p)).startsWith(mm)).forEach(p => c[p.volunteer_id] = (c[p.volunteer_id] || 0) + 1);
       const max = Math.max(0, ...Object.values(c));
       return {data:Object.entries(c).filter(([, n]) => n === max && max > 0).map(([id, n]) => { const v = T.volunteers.find(x => x.id === id); return {volunteer_id:id, first_name:v.first_name, last_name:v.last_name, nick:v.nick, photo_url:v.photo_url, n}; }), error:null};
+    }
+    if (fn === "game_board"){
+      const n = new Date(), cur = new Date(n.getFullYear(), n.getMonth(), 1), prv = new Date(n.getFullYear(), n.getMonth() - 1, 1), by = {};
+      T.game_scores.forEach(g => { const d = new Date(g.created_at), b = by[g.volunteer_id] ||= {all:0, month:0, prev:0, games:0};
+        b.games++; b.all = Math.max(b.all, g.score); if (d >= cur) b.month = Math.max(b.month, g.score); else if (d >= prv) b.prev = Math.max(b.prev, g.score); });
+      return {data:Object.entries(by).map(([id, b]) => { const v = T.volunteers.find(x => x.id === id) || {};
+        return {volunteer_id:id, first_name:v.first_name, last_name:v.last_name, nick:v.nick, photo_url:v.photo_url, best_all:b.all, best_month:b.month || null, best_prev:b.prev || null, games:b.games}; }), error:null};
+    }
+    if (fn === "game_submit"){
+      const v = myVol(); if (!v) return {data:null, error:{message:"forbidden"}};
+      const mine = T.game_scores.filter(g => g.volunteer_id === v.id), prev = mine.length ? Math.max(...mine.map(g => g.score)) : null;
+      if (a.p_score > 0) T.game_scores.push({volunteer_id:v.id, score:a.p_score, seconds:a.p_seconds, created_at:nowIso()});
+      return {data:{prev, best:Math.max(prev || 0, a.p_score), record:a.p_score > (prev || 0)}, error:null};
     }
     if (fn === "comments_feed") return {data:T.comments.slice().sort((a, b) => a.created_at < b.created_at ? -1 : 1).map(c => { const v = T.volunteers.find(x => x.id === c.volunteer_id) || {}; return {edited_at:null, ...c, first_name:v.first_name, last_name:v.last_name, nick:v.nick, photo_url:v.photo_url}; }), error:null};
     if (fn === "registration_check"){
