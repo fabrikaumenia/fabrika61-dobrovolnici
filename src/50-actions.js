@@ -107,6 +107,10 @@ const A = {
 
   // volunteer
   vtab: el => { S.vtab = el.dataset.v; toTop(); },
+  gamePlay: () => { gameOpen(); return "skip"; },
+  gameTab: el => { S.gameTab = el.dataset.v; },
+  gamePush: async () => { const m = me(), v = !m.gamePush;
+    must(await sb.from("volunteers").update({game_push:v}).eq("id", S.me)); m.gamePush = v; },
   termView: el => { S.termView = el.dataset.v; },
   termLayout: el => { S.termLayout = el.dataset.v; S.termView = "upcoming"; try { localStorage.setItem("f61-term-layout", S.termLayout); } catch (e){} },
   calNav: el => { const b = S.calMonth ? D(S.calMonth) : new Date(TODAY.getFullYear(), TODAY.getMonth(), 1); S.calMonth = iso(new Date(b.getFullYear(), b.getMonth() + +el.dataset.v, 1)); S.calDay = null; },
@@ -437,6 +441,7 @@ async function enterApp(){
   await swReady; await autoPush();
   if (S.authMode === "newpass") return;
   if (S.screen !== "vol" && S.screen !== "admin") S.screen = S.isAdmin && location.hash === "#admin" ? "admin" : "vol";
+  if (location.hash === "#hra"){ S.screen = "vol"; S.vtab = "game"; history.replaceState(null, "", location.pathname + location.search); }
   if (!me().gdprAt) openForm("complete", S.me);
 }
 

@@ -92,8 +92,8 @@ function renderAuth(){
 /* ---------- volunteer screens ---------- */
 function renderVol(){
   const m = me();
-  const views = {home:vHome, terms:vTerms, benefits:vBenefits, profile:vProfile};
-  const tabs = [["home","Domov","home"],["terms","Termíny","cal"],["benefits","Benefity","gift"],["profile","Profil","user"]];
+  const views = {home:vHome, terms:vTerms, benefits:vBenefits, game:vGame, profile:vProfile};
+  const tabs = [["home","Domov","home"],["terms","Termíny","cal"],["benefits","Benefity","gift"],["game","Hra","game"],["profile","Profil","user"]];
   return `<div class="wrap">
       <div class="topbar"><div class="logo">${logo("outline")}</div>
         <div class="row" style="gap:8px">${S.isAdmin ? `<button class="btn btn-ghost btn-xs" data-a="toAdmin">${ico("shield")} Administrácia</button>` : ""}
