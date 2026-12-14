@@ -1,7 +1,7 @@
 /* Fabrika 61 – aplikácia pre dobrovoľníkov
    Jeden ES modul bez build kroku. Dáta sú v Supabase, stránka je statická. */
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
-import { CFG } from "./config.js?v=aa92fd5d";
+import { CFG } from "./config.js?v=db6f01ba";
 
 const sb = createClient(CFG.supabaseUrl, CFG.supabaseKey, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "implicit" },
@@ -695,7 +695,7 @@ function vGame(m){
   const rows = list.slice(0, 30), meIn = rows.some(r => r.id === m.id);
   const row = r => `<div class="row g-row ${r.id === m.id ? "me" : ""}"><span class="g-rank num">${gameRank(list, r.id)}.</span>${avatar(r, "sm")}
       <div class="grow" style="min-width:0"><div class="ell">${gName(r)}${champIds.has(r.id) ? ` <span class="g-crown" title="Hráč mesiaca">${ico("trophy", "ico")}</span>` : ""}</div></div><b class="num">${r.score}</b></div>`;
-  return `<div class="pagehead"><h1>Hadík 61</h1><p>Zbieraj kúsky, rasti a predbehni ostatných dobrovoľníkov. Šuchni prstom hore, dole, doľava alebo doprava. Cez steny sa dá prejsť, len nenaraz sám do seba.</p></div>
+  return `<div class="pagehead"><h1>Hadík 61</h1><p>Zbieraj kúsky, predlžuj svojho hadíka a predbehni ostatných dobrovoľníkov. Šuchni prstom hore, dole, doľava alebo doprava. Cez steny sa dá prejsť, len nenaraz sám do seba.</p></div>
   <div class="stack-lg">
     <section class="g-promo">
       <div class="g-mini" aria-hidden="true">${gameMiniArt()}</div>
