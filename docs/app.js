@@ -1,7 +1,7 @@
 /* Fabrika 61 – aplikácia pre dobrovoľníkov
    Jeden ES modul bez build kroku. Dáta sú v Supabase, stránka je statická. */
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
-import { CFG } from "./config.js?v=db6f01ba";
+import { CFG } from "./config.js?v=f35cf527";
 
 const sb = createClient(CFG.supabaseUrl, CFG.supabaseKey, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "implicit" },
@@ -346,6 +346,7 @@ function renderVol(){
 
 function vHome(m){
   const n = yearCount(m.id), {winners, max} = volunteersOfMonth();
+  const all = confirmed(m.id).filter(p => partDate(p).getFullYear() === YEAR).length;
   const up = DB.terms.filter(t => !isPast(t)).sort((a, b) => D(a.date) - D(b.date));
   const cells = Array.from({length:9}, (_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("");
   const labs = Array.from({length:9}, (_, i) => `<span>${[3,5,7,9].includes(i + 1) ? "Ú" + ([3,5,7,9].indexOf(i + 1) + 1) : ""}</span>`).join("");
@@ -362,8 +363,9 @@ function vHome(m){
     <section class="card">
       <div class="label">Rok ${YEAR}</div>
       <div class="row between" style="align-items:flex-end;margin-top:10px">
-        <div class="hero-num num">${n}</div>
-        <div style="text-align:right"><div class="muted" style="font-size:13px">${pl(n,"dobrodružstvo","dobrodružstvá","dobrodružstiev")} tento rok</div><div style="font-size:13px">Spolu <b class="num">${totalCount(m.id)}</b></div></div>
+        <div><div class="hero-num num">${all}</div><div class="muted" style="font-size:13px;margin-top:8px">${pl(all,"dobrodružstvo","dobrodružstvá","dobrodružstiev")} tento rok</div></div>
+        <div style="text-align:right"><div class="sub-num"><span class="btag" role="img" aria-label="Do benefitov">${ico("gift")}</span><b class="num">${n}</b></div>
+          <div class="muted" style="font-size:13px">do benefitov</div><div style="font-size:13px;margin-top:6px">Spolu od začiatku <b class="num">${totalCount(m.id)}</b></div></div>
       </div>
       <div class="cells" aria-hidden="true">${cells}</div><div class="cells-lab" aria-hidden="true">${labs}</div>
       <p style="margin-top:14px;font-size:14px">${progressText(n)}</p>
