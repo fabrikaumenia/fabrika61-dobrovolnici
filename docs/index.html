@@ -131,22 +131,23 @@ select.input{appearance:none;background-image:linear-gradient(45deg,transparent 
 .pagehead h1{font-size:34px;letter-spacing:-.03em}
 .pagehead p{color:var(--muted);margin-top:6px;font-size:14px;max-width:60ch}
 
-/* hero count */
-.hero-num{font-size:84px;line-height:.9;font-weight:300;letter-spacing:-.05em}
-.hero-row{display:flex;justify-content:space-between;align-items:flex-end;gap:8px;margin-top:6px}
-.hero-row > div:first-child{min-width:0}
-.hero-row .tot{font-size:13px;margin-top:6px;white-space:nowrap}
-.gauge-col{display:flex;flex-direction:column;align-items:center;width:138px;flex:none}
-.gauge{position:relative;width:130px}
-.gauge svg{display:block;width:100%;height:auto;overflow:visible}
-.g-seg{fill:none;stroke:var(--line-strong);stroke-width:9}
-.g-seg.on{stroke:var(--accent)}
-.g-lv{font-family:var(--mono);font-size:9.5px;fill:var(--faint);text-anchor:middle}
-.g-lv.on{fill:var(--fg);font-weight:600}
-.g-ctr{position:absolute;left:0;right:0;top:59.4%;transform:translateY(-50%);display:flex;align-items:center;justify-content:center;gap:6px}
-.g-ctr b{font-size:34px;font-weight:300;line-height:1;letter-spacing:-.03em}
-.g-lab{font-size:11.5px;margin-top:2px}
-.g-txt{font-size:12.5px;line-height:1.35;text-align:left;align-self:stretch;margin-top:8px}
+/* hero count: dve dlaždice */
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tile{padding:16px;display:flex;flex-direction:column;min-width:0}
+.t-lab{display:flex;align-items:center;gap:8px;height:22px;white-space:nowrap}
+.t-main{height:100px;display:flex;align-items:center;margin-top:6px}
+.hero-num{font-size:80px;line-height:1;font-weight:300;letter-spacing:-.05em}
+.t1{font-size:13px;color:var(--muted);margin-top:8px}
+.t1.fg{color:var(--fg)}.t1 b{font-weight:500}
+.t2{font-size:12.5px;color:var(--muted);margin-top:4px}
+.ring{position:relative;width:100px;height:100px;margin-left:-8px;flex:none}
+.ring svg{display:block;width:100%;height:100%}
+.r-tr{fill:none;stroke:var(--line-strong);stroke-width:5}
+.r-fill{fill:none;stroke:var(--accent);stroke-width:5;stroke-linecap:round}
+.r-tk{stroke:var(--surface);stroke-width:2}
+.r-lv{font-family:var(--mono);font-size:7.5px;font-weight:500;fill:var(--faint);text-anchor:middle;dominant-baseline:central}
+.r-lv.on{fill:var(--muted)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:30px;font-weight:300;letter-spacing:-.03em}
 .cells{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;margin-top:20px}
 .cells i{height:8px;border-radius:2px;background:var(--line-strong)}
 .cells i.on{background:var(--accent)}
@@ -455,6 +456,6 @@ body.game-open{overflow:hidden}
 </div>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script type="module" src="app.js?v=2f1e6990"></script>
+<script type="module" src="app.js?v=93d6eddf"></script>
 </body>
 </html>

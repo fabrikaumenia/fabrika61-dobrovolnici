@@ -104,16 +104,23 @@ function renderVol(){
       `<button class="${S.vtab === k ? "on" : ""}" data-a="vtab" data-v="${k}" ${S.vtab === k ? 'aria-current="page"' : ""}>${ico(i)}${l}</button>`).join("")}</div></nav>`;
 }
 
-/* tachometer úrovní: 9 dielikov = 9 benefitovaných dobrodružstiev, značky Ú1–Ú4 pri 3/5/7/9 */
-function benefitGauge(n){
-  const A = v => -135 + 270 * v / 9, pt = (a, r) => [64 + r * Math.sin(a * Math.PI / 180), 64 - r * Math.cos(a * Math.PI / 180)];
-  const arc = (a0, a1, r) => { const [x0, y0] = pt(a0, r), [x1, y1] = pt(a1, r); return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 0 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`; };
-  let s = "";
-  for (let i = 0; i < 9; i++) s += `<path d="${arc(A(i) + 2.5, A(i + 1) - 2.5, 52)}" class="g-seg${i < n ? " on" : ""}"/>`;
-  [3, 5, 7, 9].forEach((lv, k) => { const [x, y] = pt(A(lv) - 3, 67); s += `<text x="${x.toFixed(1)}" y="${(y + 3).toFixed(1)}" class="g-lv${n >= lv ? " on" : ""}">Ú${k + 1}</text>`; });
-  return `<div class="gauge" role="img" aria-label="${n} ${pl(n,"dobrodružstvo","dobrodružstvá","dobrodružstiev")} do benefitov, úroveň ${tierOf(n) || 0} zo 4">
-    <svg viewBox="-12 -12 152 128" aria-hidden="true">${s}</svg>
-    <div class="g-ctr" aria-hidden="true"><span class="btag">${ico("gift")}</span><b class="num">${n}</b></div></div>`;
+/* tenký kruh úrovní: 9 = plný kruh, zárezy a značky Ú1–Ú4 pri 3/5/7/9 benefitovaných dobrodružstvách */
+function benefitRing(n){
+  const R = 30, C = 2 * Math.PI * R, v = Math.min(n, 9);
+  const ang = lv => lv / 9 * 2 * Math.PI;
+  let s = `<circle cx="36" cy="36" r="${R}" class="r-tr"/>`;
+  if (v) s += `<circle cx="36" cy="36" r="${R}" class="r-fill" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - v / 9)).toFixed(1)}" transform="rotate(-90 36 36)"/>`;
+  [3, 5, 7, 9].forEach((lv, k) => {
+    s += `<line x1="36" y1="${36 - R - 5}" x2="36" y2="${36 - R + 5}" transform="rotate(${lv / 9 * 360} 36 36)" class="r-tk"/>`;
+    s += `<text x="${(36 + 41 * Math.sin(ang(lv))).toFixed(1)}" y="${(36 - 41 * Math.cos(ang(lv))).toFixed(1)}" class="r-lv${n >= lv ? " on" : ""}">Ú${k + 1}</text>`;
+  });
+  return `<div class="ring" role="img" aria-label="${n} ${pl(n,"dobrodružstvo","dobrodružstvá","dobrodružstiev")} do benefitov, úroveň ${tierOf(n) || 0} zo 4">
+    <svg viewBox="-11 -11 94 94" aria-hidden="true">${s}</svg><b class="num" aria-hidden="true">${n}</b></div>`;
+}
+function levelLines(n){
+  const t = tierOf(n);
+  if (t === 4) return ["Úroveň 4", "všetky benefity odomknuté"];
+  return [t ? `Úroveň ${t}` : "Zatiaľ bez úrovne", `ešte ${THRESH[t + 1] - n} do úrovne ${t + 1}`];
 }
 
 function vHome(m){
@@ -130,14 +137,12 @@ function vHome(m){
       <button class="linkbtn" style="align-self:flex-start" data-a="iosLater">Rozumiem</button></section>` : "";
   return `<div class="pagehead"><h1>Ahoj, ${esc(m.nick || m.first)}</h1></div>
   <div class="stack-lg">${pushCard}
-    <section class="card">
-      <div class="label">Rok ${YEAR}</div>
-      <div class="hero-row">
-        <div><div class="hero-num num">${all}</div><div class="muted" style="font-size:13px;margin-top:8px">${pl(all,"dobrodružstvo","dobrodružstvá","dobrodružstiev")} tento rok</div>
-          <div class="tot">Spolu od začiatku <b class="num">${totalCount(m.id)}</b></div></div>
-        <div class="gauge-col">${benefitGauge(n)}<div class="muted g-lab">do benefitov</div><p class="g-txt">${progressText(n)}</p></div>
-      </div>
-    </section>
+    <div class="tiles">
+      <section class="card tile"><div class="label t-lab">Tento rok</div><div class="t-main"><div class="hero-num num">${all}</div></div>
+        <div class="t1">${pl(all,"dobrodružstvo","dobrodružstvá","dobrodružstiev")}</div><div class="t2">Spolu od začiatku <span class="num">${totalCount(m.id)}</span></div></section>
+      <section class="card tile"><div class="label t-lab">Do benefitov <span class="btag">${ico("gift")}</span></div><div class="t-main">${benefitRing(n)}</div>
+        <div class="t1 fg"><b>${levelLines(n)[0]}</b></div><div class="t2">${levelLines(n)[1]}</div></section>
+    </div>
     ${winners.length ? `<section class="vom">
       ${winners.length === 1 ? avatar(winners[0]) : `<span class="avatar">${ico("check")}</span>`}
       <div class="grow"><div class="label">Dobrovoľník mesiaca · ${MONTHS[MONTH]}</div>
