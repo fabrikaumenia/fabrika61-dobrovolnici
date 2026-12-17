@@ -133,8 +133,20 @@ select.input{appearance:none;background-image:linear-gradient(45deg,transparent 
 
 /* hero count */
 .hero-num{font-size:84px;line-height:.9;font-weight:300;letter-spacing:-.05em}
-.sub-num{display:inline-flex;align-items:center;gap:8px;font-size:40px;line-height:1;font-weight:300;letter-spacing:-.03em}
-.sub-num b{font-weight:300}
+.hero-row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px}
+.hero-row > div:first-child{min-width:0}
+.hero-row .tot{font-size:13px;margin-top:6px;white-space:nowrap}
+.gauge-col{display:flex;flex-direction:column;align-items:center;width:138px;flex:none}
+.gauge{position:relative;width:130px}
+.gauge svg{display:block;width:100%;height:auto;overflow:visible}
+.g-seg{fill:none;stroke:var(--line-strong);stroke-width:9}
+.g-seg.on{stroke:var(--accent)}
+.g-lv{font-family:var(--mono);font-size:9.5px;fill:var(--faint);text-anchor:middle}
+.g-lv.on{fill:var(--fg);font-weight:600}
+.g-ctr{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);display:flex;align-items:center;justify-content:center;gap:6px}
+.g-ctr b{font-size:34px;font-weight:300;line-height:1;letter-spacing:-.03em}
+.g-lab{font-size:11.5px;margin-top:2px}
+.g-txt{font-size:12.5px;line-height:1.35;text-align:center;margin-top:8px}
 .cells{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;margin-top:20px}
 .cells i{height:8px;border-radius:2px;background:var(--line-strong)}
 .cells i.on{background:var(--accent)}
@@ -443,6 +455,6 @@ body.game-open{overflow:hidden}
 </div>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script type="module" src="app.js?v=f35cf527"></script>
+<script type="module" src="app.js?v=2f1e6990"></script>
 </body>
 </html>

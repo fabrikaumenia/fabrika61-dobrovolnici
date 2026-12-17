@@ -104,12 +104,22 @@ function renderVol(){
       `<button class="${S.vtab === k ? "on" : ""}" data-a="vtab" data-v="${k}" ${S.vtab === k ? 'aria-current="page"' : ""}>${ico(i)}${l}</button>`).join("")}</div></nav>`;
 }
 
+/* tachometer úrovní: 9 dielikov = 9 benefitovaných dobrodružstiev, značky Ú1–Ú4 pri 3/5/7/9 */
+function benefitGauge(n){
+  const A = v => -135 + 270 * v / 9, pt = (a, r) => [64 + r * Math.sin(a * Math.PI / 180), 64 - r * Math.cos(a * Math.PI / 180)];
+  const arc = (a0, a1, r) => { const [x0, y0] = pt(a0, r), [x1, y1] = pt(a1, r); return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 0 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`; };
+  let s = "";
+  for (let i = 0; i < 9; i++) s += `<path d="${arc(A(i) + 2.5, A(i + 1) - 2.5, 52)}" class="g-seg${i < n ? " on" : ""}"/>`;
+  [3, 5, 7, 9].forEach((lv, k) => { const [x, y] = pt(A(lv) - 3, 67); s += `<text x="${x.toFixed(1)}" y="${(y + 3).toFixed(1)}" class="g-lv${n >= lv ? " on" : ""}">Ú${k + 1}</text>`; });
+  return `<div class="gauge" role="img" aria-label="${n} ${pl(n,"dobrodružstvo","dobrodružstvá","dobrodružstiev")} do benefitov, úroveň ${tierOf(n) || 0} zo 4">
+    <svg viewBox="-12 -12 152 128" aria-hidden="true">${s}</svg>
+    <div class="g-ctr" aria-hidden="true"><span class="btag">${ico("gift")}</span><b class="num">${n}</b></div></div>`;
+}
+
 function vHome(m){
   const n = yearCount(m.id), {winners, max} = volunteersOfMonth();
   const all = confirmed(m.id).filter(p => partDate(p).getFullYear() === YEAR).length;
   const up = DB.terms.filter(t => !isPast(t)).sort((a, b) => D(a.date) - D(b.date));
-  const cells = Array.from({length:9}, (_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("");
-  const labs = Array.from({length:9}, (_, i) => `<span>${[3,5,7,9].includes(i + 1) ? "Ú" + ([3,5,7,9].indexOf(i + 1) + 1) : ""}</span>`).join("");
   const iWin = winners.some(w => w.id === m.id);
   let iosLater = false; try { iosLater = localStorage.getItem("f61-ios-later") === "1"; } catch (e){}
   const pushCard = S.pushAsk ? `<section class="card stack" style="gap:10px"><div class="row" style="gap:10px">${ico("bell")}<b>Zapni si upozornenia</b></div>
@@ -122,13 +132,11 @@ function vHome(m){
   <div class="stack-lg">${pushCard}
     <section class="card">
       <div class="label">Rok ${YEAR}</div>
-      <div class="row between" style="align-items:flex-end;margin-top:10px">
-        <div><div class="hero-num num">${all}</div><div class="muted" style="font-size:13px;margin-top:8px">${pl(all,"dobrodružstvo","dobrodružstvá","dobrodružstiev")} tento rok</div></div>
-        <div style="text-align:right"><div class="sub-num"><span class="btag" role="img" aria-label="Do benefitov">${ico("gift")}</span><b class="num">${n}</b></div>
-          <div class="muted" style="font-size:13px">do benefitov</div><div style="font-size:13px;margin-top:6px">Spolu od začiatku <b class="num">${totalCount(m.id)}</b></div></div>
+      <div class="hero-row">
+        <div><div class="hero-num num">${all}</div><div class="muted" style="font-size:13px;margin-top:8px">${pl(all,"dobrodružstvo","dobrodružstvá","dobrodružstiev")} tento rok</div>
+          <div class="tot">Spolu od začiatku <b class="num">${totalCount(m.id)}</b></div></div>
+        <div class="gauge-col">${benefitGauge(n)}<div class="muted g-lab">do benefitov</div><p class="g-txt">${progressText(n)}</p></div>
       </div>
-      <div class="cells" aria-hidden="true">${cells}</div><div class="cells-lab" aria-hidden="true">${labs}</div>
-      <p style="margin-top:14px;font-size:14px">${progressText(n)}</p>
     </section>
     ${winners.length ? `<section class="vom">
       ${winners.length === 1 ? avatar(winners[0]) : `<span class="avatar">${ico("check")}</span>`}
