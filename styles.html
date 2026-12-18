@@ -246,6 +246,14 @@ body.lb-open{overflow:hidden}
 .anav button{height:36px;padding:0 14px;border-radius:10px;font-size:14px;font-weight:500;color:var(--muted);white-space:nowrap;display:inline-flex;align-items:center;gap:7px}
 .anav button.on{background:var(--fg);color:var(--bg)}
 .anav .count{font-family:var(--mono);font-size:11px;background:var(--accent);color:var(--ink);border-radius:999px;padding:1px 6px}
+.vpick{position:relative;min-width:0;flex:1 1 220px}
+.vp-list{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:40;max-height:280px;overflow-y:auto;background:var(--surface);border:1px solid var(--line-strong);border-radius:12px;padding:4px;box-shadow:0 12px 32px rgba(0,0,0,.16)}
+.vp-list[hidden],.vp-list [hidden]{display:none}
+.list:has(.vp-list:not([hidden])){overflow:visible}
+.vp-list button{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;border-radius:8px;background:none;color:var(--fg);font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.vp-list button:hover,.vp-list button:focus{background:var(--line);outline:none}
+.vp-list .mono{font-size:11px}
+.vp-none{padding:10px 12px;font-size:13px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
 .kpi{background:var(--surface);border-radius:18px;padding:18px;display:flex;flex-direction:column}
 .kpi b{display:block;font-size:36px;font-weight:300;letter-spacing:-.04em;line-height:1.1}

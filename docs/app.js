@@ -1,7 +1,7 @@
 /* Fabrika 61 – aplikácia pre dobrovoľníkov
    Jeden ES modul bez build kroku. Dáta sú v Supabase, stránka je statická. */
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
-import { CFG } from "./config.js?v=0ad3c31f";
+import { CFG } from "./config.js?v=29c937e4";
 
 const sb = createClient(CFG.supabaseUrl, CFG.supabaseKey, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "implicit" },
@@ -1398,6 +1398,16 @@ function renderAdmin(){
     <div style="height:48px"></div></div>`;
 }
 
+/* výber dobrovoľníka s vyhľadávaním: písaním filtruje (bez ohľadu na diakritiku), dá sa aj rozrolovať */
+const fold = x => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+function volPicker(id, list, sel, label, style = ""){
+  const cur = sel && vol(sel);
+  const items = list.slice().sort((a, b) => a.last.localeCompare(b.last, "sk") || a.first.localeCompare(b.first, "sk"));
+  return `<div class="vpick grow"><input class="input vp-q" type="search" autocomplete="off" spellcheck="false" style="${style}" placeholder="Začni písať meno alebo vyber zo zoznamu" aria-label="${label}" value="${cur ? esc(cur.first + " " + cur.last) : ""}"><input type="hidden" id="${id}" value="${cur ? cur.id : ""}">
+    <div class="vp-list" hidden>${items.map(v => `<button type="button" data-a="pickVol" data-k="${id}" data-v="${v.id}" data-s="${esc(fold([v.first, v.last, v.first, v.nick, v.code].join(" ")))}"><span>${esc(v.last)} ${esc(v.first)}</span>${v.code ? `<span class="muted mono">${esc(v.code)}</span>` : ""}</button>`).join("")}
+    <p class="vp-none muted" hidden>Nikto s takým menom.</p></div></div>`;
+}
+
 function useRow(u){
   const v = vol(u.vId), b = DB.benefits.find(x => x.id === u.bId);
   if (!v || !b) return "";
@@ -1463,8 +1473,8 @@ function aScan(){
     <section class="card stack">
       <button class="scanbox" data-a="startScan" style="border:0;cursor:pointer;color:#F2F1EC;font:inherit">${ico("camera", "ico big")}<span>Spustiť kameru</span></button>
       <p class="muted" style="font-size:13px;text-align:center">Namier kameru na QR kód v profile dobrovoľníka.</p>
-      <div class="field"><label for="scan-vol">Alebo vyber ručne</label>
-      <select class="input" id="scan-vol" data-c="scanVol"><option value="">Vyber dobrovoľníka…</option>${DB.vols.filter(x => x.status !== "Bývalý").sort((a, b) => a.last.localeCompare(b.last, "sk")).map(x => `<option value="${x.id}" ${x.id === S.scanVol ? "selected" : ""}>${esc(x.last)} ${esc(x.first)} · ${esc(x.code)}</option>`).join("")}</select></div>
+      <div class="field"><label>Alebo vyber ručne</label>
+      ${volPicker("scan-vol", DB.vols.filter(x => x.status !== "Bývalý"), S.scanVol, "Vyber dobrovoľníka")}</div>
     </section>
     ${detail || `<section class="card flat"><p class="muted">Po naskenovaní tu uvidíš dobrovoľníka. Jedným ťuknutím mu potvrdíš účasť na šichte alebo podujatí.</p></section>`}
   </div>`;
@@ -1496,7 +1506,7 @@ function aTerms(){
           : `<p class="empty">Zatiaľ sa nikto neprihlásil.</p>`}
         ${confirmedN ? `<p class="muted" style="font-size:12px;margin-top:8px">Hodiny: každý potvrdený dostane ${t.hours ? fmtH(t.hours) : "dĺžku termínu (zatiaľ nie je zadaná)"}. Ak niekto odišiel skôr alebo zostal dlhšie, prepíšte mu hodiny v políčku pri mene.</p>` : ""}
         ${future ? `<p class="muted" style="font-size:12px;margin-top:12px">Účasť potvrdíte a neprihlásených pridáte v deň termínu (${fmtNum(D(t.date))}) alebo neskôr.</p>` : ""}
-        ${others.length && !future ? `<div class="row" style="margin-top:12px;flex-wrap:wrap"><select class="input grow" style="height:38px;min-width:180px" id="add-${t.id}" aria-label="Pridať účastníka">${others.map(v => `<option value="${v.id}">${esc(v.first)} ${esc(v.last)}</option>`).join("")}</select>
+        ${others.length && !future ? `<div class="row" style="margin-top:12px;flex-wrap:wrap">${volPicker("add-" + t.id, others, null, "Pridať účastníka", "height:38px")}
           <button class="btn btn-ghost btn-sm" data-a="attAdd" data-v="${t.id}">${ico("plus")} Pridať účastníka</button></div>
           <p class="muted" style="font-size:12px;margin-top:6px">Pre ľudí, ktorí prišli, ale neprihlásili sa cez aplikáciu. Účasť sa im rovno započíta.</p>` : ""}
         <div class="row" style="margin-top:16px">${del ? `<span style="font-size:13px">Zmazať termín aj všetky prihlásenia?</span><button class="btn btn-xs" style="background:var(--bad);color:#fff" data-a="delTerm" data-v="${t.id}">Zmazať</button><button class="btn btn-ghost btn-xs" data-a="cancelDel">Nechať</button>`
@@ -1894,7 +1904,12 @@ const A = {
     notifyConfirm(p.vId, term(p.termId)?.title, before, term(p.termId)?.benefit === false); },
   attCancel: async el => { must(await sb.from("participations").update({status:"cancelled", decided_at:new Date().toISOString()}).eq("id", el.dataset.v)); await refresh(); },
   attReset: async el => { must(await sb.from("participations").update({status:"rsvp", decided_at:null}).eq("id", el.dataset.v)); await refresh(); },
-  attAdd: async el => { const sel = document.getElementById("add-" + el.dataset.v); if (!sel) return; const before = yearCount(sel.value);
+  pickVol: el => { const w = el.closest(".vpick"), q = w.querySelector(".vp-q"), h = w.querySelector("input[type=hidden]");
+    const v = vol(el.dataset.v); h.value = el.dataset.v; q.value = v ? `${v.first} ${v.last}` : ""; w.querySelector(".vp-list").hidden = true;
+    if (el.dataset.k === "scan-vol"){ S.scanVol = el.dataset.v; return; }
+    return "skip"; },
+  attAdd: async el => { const sel = document.getElementById("add-" + el.dataset.v); if (!sel) return;
+    if (!sel.value) return toast("Najprv vyhľadaj a vyber dobrovoľníka zo zoznamu."); const before = yearCount(sel.value);
     must(await sb.from("participations").insert({volunteer_id:sel.value, term_id:el.dataset.v, status:"confirmed", source:"manual", decided_at:new Date().toISOString()}));
     await refresh(); toast(`${vol(sel.value).first} pridaný ako účastník`); notifyConfirm(sel.value, term(el.dataset.v)?.title, before, term(el.dataset.v)?.benefit === false); },
   delTerm: async el => { const t = term(el.dataset.v); must(await sb.from("terms").delete().eq("id", t.id)); S.confirmDel = null;
@@ -1964,7 +1979,31 @@ async function saveAdminInfo(v, patch){
   v.tags = row.tags; v.notes = row.notes;
 }
 
+/* výber dobrovoľníka s vyhľadávaním (volPicker) */
+function vpFilter(q){
+  const w = q.closest(".vpick"), list = w.querySelector(".vp-list"), words = fold(q.value).split(/\s+/).filter(Boolean);
+  let n = 0;
+  list.querySelectorAll("[data-s]").forEach(b => { const ok = words.every(x => b.dataset.s.includes(x)); b.hidden = !ok; if (ok) n++; });
+  list.querySelector(".vp-none").hidden = n > 0; list.hidden = false;
+}
+document.addEventListener("focusin", e => { if (e.target.matches(".vp-q")){ vpFilter(e.target); e.target.select(); } });
+document.addEventListener("input", e => { if (!e.target.matches(".vp-q")) return; e.target.closest(".vpick").querySelector("input[type=hidden]").value = ""; vpFilter(e.target); });
+document.addEventListener("keydown", e => {
+  if (!e.target.matches(".vp-q")) return;
+  const list = e.target.closest(".vpick").querySelector(".vp-list");
+  if (e.key === "Escape"){ list.hidden = true; e.stopPropagation(); }
+  if (e.key === "Enter"){ e.preventDefault(); const first = list.querySelector("[data-s]:not([hidden])"); if (first && !list.hidden) first.click(); }
+  if (e.key === "ArrowDown"){ e.preventDefault(); list.hidden = false; list.querySelector("[data-s]:not([hidden])")?.focus(); }
+}, true);
+document.addEventListener("keydown", e => {
+  if (!e.target.matches(".vp-list [data-s]")) return;
+  const vis = [...e.target.parentNode.querySelectorAll("[data-s]:not([hidden])")], i = vis.indexOf(e.target);
+  if (e.key === "ArrowDown"){ e.preventDefault(); vis[i + 1]?.focus(); }
+  if (e.key === "ArrowUp"){ e.preventDefault(); (vis[i - 1] || e.target.closest(".vpick").querySelector(".vp-q")).focus(); }
+  if (e.key === "Escape"){ e.target.closest(".vp-list").hidden = true; }
+});
 document.addEventListener("click", e => {
+  document.querySelectorAll(".vp-list:not([hidden])").forEach(l => { if (!l.parentNode.contains(e.target)) l.hidden = true; });
   if (e.target.closest("a[href]") && !e.target.closest("a[href]").dataset.a) return;
   const el = e.target.closest("[data-a]"); if (!el) return;
   const fn = A[el.dataset.a]; if (!fn) return;

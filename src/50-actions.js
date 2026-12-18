@@ -193,7 +193,12 @@ const A = {
     notifyConfirm(p.vId, term(p.termId)?.title, before, term(p.termId)?.benefit === false); },
   attCancel: async el => { must(await sb.from("participations").update({status:"cancelled", decided_at:new Date().toISOString()}).eq("id", el.dataset.v)); await refresh(); },
   attReset: async el => { must(await sb.from("participations").update({status:"rsvp", decided_at:null}).eq("id", el.dataset.v)); await refresh(); },
-  attAdd: async el => { const sel = document.getElementById("add-" + el.dataset.v); if (!sel) return; const before = yearCount(sel.value);
+  pickVol: el => { const w = el.closest(".vpick"), q = w.querySelector(".vp-q"), h = w.querySelector("input[type=hidden]");
+    const v = vol(el.dataset.v); h.value = el.dataset.v; q.value = v ? `${v.first} ${v.last}` : ""; w.querySelector(".vp-list").hidden = true;
+    if (el.dataset.k === "scan-vol"){ S.scanVol = el.dataset.v; return; }
+    return "skip"; },
+  attAdd: async el => { const sel = document.getElementById("add-" + el.dataset.v); if (!sel) return;
+    if (!sel.value) return toast("Najprv vyhľadaj a vyber dobrovoľníka zo zoznamu."); const before = yearCount(sel.value);
     must(await sb.from("participations").insert({volunteer_id:sel.value, term_id:el.dataset.v, status:"confirmed", source:"manual", decided_at:new Date().toISOString()}));
     await refresh(); toast(`${vol(sel.value).first} pridaný ako účastník`); notifyConfirm(sel.value, term(el.dataset.v)?.title, before, term(el.dataset.v)?.benefit === false); },
   delTerm: async el => { const t = term(el.dataset.v); must(await sb.from("terms").delete().eq("id", t.id)); S.confirmDel = null;
@@ -263,7 +268,31 @@ async function saveAdminInfo(v, patch){
   v.tags = row.tags; v.notes = row.notes;
 }
 
+/* výber dobrovoľníka s vyhľadávaním (volPicker) */
+function vpFilter(q){
+  const w = q.closest(".vpick"), list = w.querySelector(".vp-list"), words = fold(q.value).split(/\s+/).filter(Boolean);
+  let n = 0;
+  list.querySelectorAll("[data-s]").forEach(b => { const ok = words.every(x => b.dataset.s.includes(x)); b.hidden = !ok; if (ok) n++; });
+  list.querySelector(".vp-none").hidden = n > 0; list.hidden = false;
+}
+document.addEventListener("focusin", e => { if (e.target.matches(".vp-q")){ vpFilter(e.target); e.target.select(); } });
+document.addEventListener("input", e => { if (!e.target.matches(".vp-q")) return; e.target.closest(".vpick").querySelector("input[type=hidden]").value = ""; vpFilter(e.target); });
+document.addEventListener("keydown", e => {
+  if (!e.target.matches(".vp-q")) return;
+  const list = e.target.closest(".vpick").querySelector(".vp-list");
+  if (e.key === "Escape"){ list.hidden = true; e.stopPropagation(); }
+  if (e.key === "Enter"){ e.preventDefault(); const first = list.querySelector("[data-s]:not([hidden])"); if (first && !list.hidden) first.click(); }
+  if (e.key === "ArrowDown"){ e.preventDefault(); list.hidden = false; list.querySelector("[data-s]:not([hidden])")?.focus(); }
+}, true);
+document.addEventListener("keydown", e => {
+  if (!e.target.matches(".vp-list [data-s]")) return;
+  const vis = [...e.target.parentNode.querySelectorAll("[data-s]:not([hidden])")], i = vis.indexOf(e.target);
+  if (e.key === "ArrowDown"){ e.preventDefault(); vis[i + 1]?.focus(); }
+  if (e.key === "ArrowUp"){ e.preventDefault(); (vis[i - 1] || e.target.closest(".vpick").querySelector(".vp-q")).focus(); }
+  if (e.key === "Escape"){ e.target.closest(".vp-list").hidden = true; }
+});
 document.addEventListener("click", e => {
+  document.querySelectorAll(".vp-list:not([hidden])").forEach(l => { if (!l.parentNode.contains(e.target)) l.hidden = true; });
   if (e.target.closest("a[href]") && !e.target.closest("a[href]").dataset.a) return;
   const el = e.target.closest("[data-a]"); if (!el) return;
   const fn = A[el.dataset.a]; if (!fn) return;
