@@ -1,7 +1,7 @@
 /* Fabrika 61 – aplikácia pre dobrovoľníkov
    Jeden ES modul bez build kroku. Dáta sú v Supabase, stránka je statická. */
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
-import { CFG } from "./config.js?v=93d6eddf";
+import { CFG } from "./config.js?v=0ad3c31f";
 
 const sb = createClient(CFG.supabaseUrl, CFG.supabaseKey, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "implicit" },
@@ -1404,7 +1404,11 @@ function useRow(u){
   return `<div class="row">${avatar(v,"sm")}<div class="grow"><div style="font-weight:500">${esc(v.first)} ${esc(v.last)}</div><div class="muted" style="font-size:13px">${esc(b.what)} · ${esc(partner(u.pid)?.name)}</div></div><span class="mono muted" style="font-size:12px">${fmtNum(D(u.at))}</span></div>`;
 }
 function aOverview(){
-  const active = DB.vols.filter(v => yearCount(v.id) > 0).length;
+  // prehľad ráta všetky potvrdené účasti a hodiny; „do benefitov“ je len doplnok
+  const yearParts = DB.parts.filter(p => p.status === "confirmed" && (!p.termId || term(p.termId)) && partDate(p).getFullYear() === YEAR);
+  const yearBen = yearParts.filter(countsForBenefit);
+  const sumH = list => list.reduce((s, p) => s + hoursOf(p), 0);
+  const active = new Set(yearParts.map(p => p.vId)).size, activeBen = new Set(yearBen.map(p => p.vId)).size;
   const monthParts = DB.parts.filter(p => p.status === "confirmed" && (!p.termId || term(p.termId)) && (() => { const d = partDate(p); return d.getFullYear() === YEAR && d.getMonth() === MONTH; })());
   const monthShifts = monthParts.length, monthHours = monthParts.reduce((s, p) => s + hoursOf(p), 0);
   const {ranking, winners} = volunteersOfMonth();
@@ -1414,11 +1418,11 @@ function aOverview(){
   const recent = usedYear.slice().sort((a,b) => D(b.at) - D(a.at)).slice(0,6);
   return `<div class="stack-lg">
     <div class="kpis">
-      <div class="kpi"><b class="num">${active}</b><span>aktívnych dobrovoľníkov v roku ${YEAR}</span></div>
-      <div class="kpi"><b class="num">${monthShifts}</b><span>odpracovaných účastí v ${MONTHS_LOC[MONTH]}</span></div>
-      <div class="kpi"><b class="num">${fmtH(monthHours)}</b><span>odpracovaných v ${MONTHS_LOC[MONTH]} · <button class="linkbtn" data-a="atab" data-v="stats">Štatistiky</button></span></div>
-      <div class="kpi"><b class="num">${usedMonth.length}</b><span>benefitov použitých v ${MONTHS_LOC[MONTH]}</span></div>
-      <div class="kpi"><b class="num">${usedYear.length}</b><span>benefitov použitých v roku ${YEAR}</span></div>
+      <div class="kpi"><b class="num">${active}</b><span>aktívnych dobrovoľníkov v roku ${YEAR}</span><small>${activeBen} s účasťou do benefitov</small></div>
+      <div class="kpi"><b class="num">${yearParts.length}</b><span>${pl(yearParts.length,"dobrodružstvo","dobrodružstvá","dobrodružstiev")} v roku ${YEAR}</span><small>z toho ${yearBen.length} do benefitov</small></div>
+      <div class="kpi"><b class="num">${fmtH(sumH(yearParts))}</b><span>odpracovaných v roku ${YEAR} · <button class="linkbtn" data-a="atab" data-v="stats">Štatistiky</button></span><small>z toho ${fmtH(sumH(yearBen))} do benefitov</small></div>
+      <div class="kpi"><b class="num">${monthShifts}</b><span>${pl(monthShifts,"dobrodružstvo","dobrodružstvá","dobrodružstiev")} v ${MONTHS_LOC[MONTH]}</span><small>${fmtH(monthHours)} odpracovaných</small></div>
+      <div class="kpi"><b class="num">${usedYear.length}</b><span>benefitov použitých v roku ${YEAR}</span><small>v ${MONTHS_LOC[MONTH]} ${usedMonth.length}</small></div>
     </div>
     <div class="cols">
       <div class="stack-lg">
