@@ -1,7 +1,7 @@
 /* Fabrika 61 – aplikácia pre dobrovoľníkov
    Jeden ES modul bez build kroku. Dáta sú v Supabase, stránka je statická. */
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
-import { CFG } from "./config.js?v=29c937e4";
+import { CFG } from "./config.js?v=1a7d6336";
 
 const sb = createClient(CFG.supabaseUrl, CFG.supabaseKey, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "implicit" },
@@ -47,6 +47,7 @@ const I = {
   people:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c1.8.7 3 2.6 3.5 5.5"/>',
   news:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7 9h10M7 13h10M7 17h6"/>',
   pen:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
+  smile:'<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/>',
   chat:'<path d="M20 15a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2z"/>',
   bell:'<path d="M6 16v-5a6 6 0 1 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
   list:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
@@ -62,7 +63,7 @@ const ico = (n, cls = "ico") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hi
 const logo = (variant = "outline") => `<svg viewBox="${variant === "outline" ? "0 0 260 110" : "0 0 258 106"}" role="img" aria-label="Fabrika 61"><use href="#logo-${variant}"/></svg>`;
 
 /* ---------- state ---------- */
-const DB = {game:[], vols:[], terms:[], parts:[], partners:[], benefits:[], uses:[], news:[], comments:[], counts:{}, vom:[]};
+const DB = {game:[], vols:[], terms:[], parts:[], partners:[], benefits:[], uses:[], news:[], comments:[], reactions:[], counts:{}, vom:[]};
 const S = {
   screen:"loading", authMode:"login", authMsg:null, authErr:null, me:null, isAdmin:false,
   vtab:"home", termView:"upcoming", termFilter:"all",
@@ -121,9 +122,11 @@ async function loadData(){
     sb.rpc("month_leaders"),
     admin ? sb.from("push_subscriptions").select("volunteer_id") : Promise.resolve({data:[]}),
     sb.rpc("comments_feed"),
+    sb.rpc("reactions_feed"),
     loadGame().catch(e => console.warn("game", e)), // hra nesmie zablokovať načítanie aplikácie
   ]);
-  const [terms, parts, partners, benefits, uses, news, vols, vadmin, pins, counts, vom, subs, comments] = q.slice(0, 13).map(must);
+  const [terms, parts, partners, benefits, uses, news, vols, vadmin, pins, counts, vom, subs, comments, reactions] = q.slice(0, 14).map(must);
+  DB.reactions = reactions.map(r => ({newsId:r.news_id, vId:r.volunteer_id, emoji:r.emoji, at:r.created_at, name:`${r.first_name || ""} ${r.last_name || ""}`.trim()}));
   DB.comments = comments.map(r => ({id:r.id, newsId:r.news_id, termId:r.term_id, vId:r.volunteer_id, body:r.body, at:r.created_at, edited:r.edited_at || null,
     author:{id:r.volunteer_id, first:r.first_name, last:r.last_name, nick:r.nick, photo:r.photo_url}}));
   DB.subs = subs.reduce((m, s) => (m[s.volunteer_id] = (m[s.volunteer_id] || 0) + 1, m), {});
@@ -422,7 +425,24 @@ function postCard(n, inDetail = false){
       ${link ? `<button class="btn btn-ghost btn-sm" data-a="openTermV" data-v="${t.id}">${myPart(S.me, t.id) ? "Podrobnosti" : "Prihlásiť sa"}: ${esc(t.title)} ${ico("chev")}</button>` : ""}
       <span class="linkbtn">Čítať ďalej</span>${comCount("news", n.id)}</div>
     ${photoGrid(n)}
+    ${reactionBar(n)}
   </article>`;
+}
+
+/* reakcie na novinky: jedna na človeka, ťuknutím na rovnakú sa zruší */
+const REACTIONS = ["❤️","👍","😂","😮","🎉","👏","😢","🙏","💪","🔥"];
+const reactionsOf = id => DB.reactions.filter(r => r.newsId === id);
+function reactionBar(n){
+  const list = reactionsOf(n.id), mine = list.find(r => r.vId === S.me), open = S.rxOpen === n.id, who = S.rxWho === n.id;
+  const groups = REACTIONS.map(e => [e, list.filter(r => r.emoji === e)]).filter(([, l]) => l.length).sort((a, b) => b[1].length - a[1].length);
+  return `<div class="rx">
+    <div class="rx-row">
+      <button type="button" class="rx-me${mine ? " on" : ""}" data-a="rxPick" data-v="${n.id}" aria-expanded="${open}" aria-label="${mine ? "Zmeniť reakciu" : "Pridať reakciu"}">${mine ? `<span class="rx-e">${mine.emoji}</span>Tvoja reakcia` : `${ico("smile")}Reagovať`}</button>
+      ${groups.length ? `<button type="button" class="rx-sum" data-a="rxWho" data-v="${n.id}" aria-expanded="${who}" aria-label="Kto reagoval">${groups.slice(0, 3).map(([e]) => `<span class="rx-e">${e}</span>`).join("")}<span class="num">${list.length}</span></button>` : ""}
+    </div>
+    ${open ? `<div class="rx-pick" role="group" aria-label="Vyber reakciu">${REACTIONS.map(e => `<button type="button" class="${mine?.emoji === e ? "on" : ""}" data-a="react" data-v="${n.id}" data-e="${e}" aria-label="Reakcia ${e}" aria-pressed="${mine?.emoji === e}">${e}</button>`).join("")}</div>` : ""}
+    ${who && groups.length ? `<div class="rx-who">${groups.map(([e, l]) => `<div><span class="rx-e">${e}</span><span class="num muted">${l.length}</span><span>${l.map(r => esc(r.vId === S.me ? "Ty" : r.name)).join(", ")}</span></div>`).join("")}</div>` : ""}
+  </div>`;
 }
 
 /* komentáre pod novinkou (kind "news") alebo termínom (kind "term") */
@@ -461,6 +481,7 @@ function renderNewsV(){
       ${n.body ? `<p class="news-body" style="white-space:pre-line">${linkify(n.body)}</p>` : ""}
       ${t ? `<button class="btn ${isPast(t) ? "btn-ghost" : "btn-primary"} btn-block" data-a="openTermV" data-v="${t.id}">${isPast(t) || myPart(S.me, t.id) ? "Podrobnosti" : "Prihlásiť sa"}: ${esc(t.title)} ${ico("chev")}</button>` : ""}
       ${n.photos.length ? `<div class="gallery">${n.photos.map((p, i) => `<button type="button" class="ph" data-a="photo" data-v="${n.id}" data-i="${i}" aria-label="Zväčšiť fotku ${i + 1}"><img src="${esc(p)}" alt="Fotka ${i + 1} k príspevku ${esc(n.title)}" loading="lazy"></button>`).join("")}</div>` : ""}
+      ${reactionBar(n)}
       ${commentsBlock("news", n.id)}
     </div></div></div>`;
 }
@@ -1620,6 +1641,7 @@ function aNews(){
         ${S.confirmDel === key ? `<span class="row" style="gap:6px"><button class="btn btn-xs" style="background:var(--bad);color:#fff" data-a="delNews" data-v="${n.id}">Zmazať</button><button class="btn btn-ghost btn-xs" data-a="cancelDel">Nechať</button></span>`
           : `<span class="row" style="gap:6px"><button class="btn btn-ghost btn-xs" data-a="editNews" data-v="${n.id}">Upraviť</button><button class="iconbtn" aria-label="Zmazať príspevok" data-a="askDel" data-v="${key}">${ico("trash")}</button></span>`}</div>
         <div style="font-weight:600;margin-top:6px">${esc(n.title)}</div><p class="muted clamp" style="font-size:14px;margin-top:4px">${esc(n.body)}</p>
+        ${(l => l.length ? `<details class="comments" style="margin-top:10px"><summary class="fs13">${REACTIONS.filter(e => l.some(r => r.emoji === e)).join(" ")} ${l.length} ${pl(l.length,"reakcia","reakcie","reakcií")}</summary><div class="rx-who" style="margin-top:8px">${REACTIONS.map(e => [e, l.filter(r => r.emoji === e)]).filter(([, x]) => x.length).map(([e, x]) => `<div><span class="rx-e">${e}</span><span class="num muted">${x.length}</span><span>${x.map(r => esc(r.name)).join(", ")}</span></div>`).join("")}</div></details>` : "")(reactionsOf(n.id))}
         ${commentsOf("news", n.id).length ? `<details class="comments" style="margin-top:10px"><summary class="fs13">${ico("chat")} ${commentsOf("news", n.id).length} ${pl(commentsOf("news", n.id).length,"komentár","komentáre","komentárov")}</summary>${commentList("news", n.id)}</details>` : ""}
         ${n.photos.length ? `<div class="thumbs" style="margin-top:10px">${n.photos.map((p, i) => `<div class="thumb"><button type="button" class="ph" data-a="photo" data-v="${n.id}" data-i="${i}" aria-label="Zväčšiť fotku ${i + 1}"><img src="${esc(p)}" alt="" loading="lazy"></button></div>`).join("")}</div>` : ""}</div>`; }).join("") || `<p class="empty">Zatiaľ nič.</p>`}</div></section>
   </div>`;
@@ -1904,6 +1926,21 @@ const A = {
     notifyConfirm(p.vId, term(p.termId)?.title, before, term(p.termId)?.benefit === false); },
   attCancel: async el => { must(await sb.from("participations").update({status:"cancelled", decided_at:new Date().toISOString()}).eq("id", el.dataset.v)); await refresh(); },
   attReset: async el => { must(await sb.from("participations").update({status:"rsvp", decided_at:null}).eq("id", el.dataset.v)); await refresh(); },
+  rxPick: el => { S.rxOpen = S.rxOpen === el.dataset.v ? null : el.dataset.v; S.rxWho = null; },
+  rxWho: el => { S.rxWho = S.rxWho === el.dataset.v ? null : el.dataset.v; S.rxOpen = null; },
+  react: el => {
+    const id = el.dataset.v, e = el.dataset.e, mine = DB.reactions.find(r => r.newsId === id && r.vId === S.me), m = me();
+    S.rxOpen = null;
+    // hneď prekresliť, uloženie beží na pozadí
+    if (mine && mine.emoji === e) DB.reactions = DB.reactions.filter(r => r !== mine);
+    else if (mine) mine.emoji = e;
+    else DB.reactions.push({newsId:id, vId:S.me, emoji:e, at:new Date().toISOString(), name:`${m.first} ${m.last}`});
+    render();
+    const q = sb.from("news_reactions"), save = mine && !DB.reactions.includes(mine) ? q.delete().eq("news_id", id).eq("volunteer_id", S.me)
+      : mine ? q.update({emoji:e}).eq("news_id", id).eq("volunteer_id", S.me) : q.insert({news_id:id, volunteer_id:S.me, emoji:e});
+    save.then(must).catch(async err => { toast(errText(err)); await refresh(); render(); });
+    return "skip";
+  },
   pickVol: el => { const w = el.closest(".vpick"), q = w.querySelector(".vp-q"), h = w.querySelector("input[type=hidden]");
     const v = vol(el.dataset.v); h.value = el.dataset.v; q.value = v ? `${v.first} ${v.last}` : ""; w.querySelector(".vp-list").hidden = true;
     if (el.dataset.k === "scan-vol"){ S.scanVol = el.dataset.v; return; }

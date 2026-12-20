@@ -44,9 +44,11 @@ async function loadData(){
     sb.rpc("month_leaders"),
     admin ? sb.from("push_subscriptions").select("volunteer_id") : Promise.resolve({data:[]}),
     sb.rpc("comments_feed"),
+    sb.rpc("reactions_feed"),
     loadGame().catch(e => console.warn("game", e)), // hra nesmie zablokovať načítanie aplikácie
   ]);
-  const [terms, parts, partners, benefits, uses, news, vols, vadmin, pins, counts, vom, subs, comments] = q.slice(0, 13).map(must);
+  const [terms, parts, partners, benefits, uses, news, vols, vadmin, pins, counts, vom, subs, comments, reactions] = q.slice(0, 14).map(must);
+  DB.reactions = reactions.map(r => ({newsId:r.news_id, vId:r.volunteer_id, emoji:r.emoji, at:r.created_at, name:`${r.first_name || ""} ${r.last_name || ""}`.trim()}));
   DB.comments = comments.map(r => ({id:r.id, newsId:r.news_id, termId:r.term_id, vId:r.volunteer_id, body:r.body, at:r.created_at, edited:r.edited_at || null,
     author:{id:r.volunteer_id, first:r.first_name, last:r.last_name, nick:r.nick, photo:r.photo_url}}));
   DB.subs = subs.reduce((m, s) => (m[s.volunteer_id] = (m[s.volunteer_id] || 0) + 1, m), {});

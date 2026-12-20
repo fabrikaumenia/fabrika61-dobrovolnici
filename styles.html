@@ -183,6 +183,21 @@ select.input{appearance:none;background-image:linear-gradient(45deg,transparent 
 .thumb-x{position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;border:0;background:var(--fg);color:var(--bg);display:grid;place-items:center;cursor:pointer;padding:0}
 .thumb-x svg{width:14px;height:14px}
 .card.editing{outline:2px solid var(--accent)}
+/* reakcie na novinky */
+.rx{margin-top:12px;display:flex;flex-direction:column;gap:8px}
+.rx-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.rx-me,.rx-sum{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--line-strong);background:var(--surface);color:var(--muted);font:inherit;font-size:13px;cursor:pointer}
+.rx-me .ico{width:17px;height:17px}
+.rx-me.on{color:var(--fg);border-color:var(--accent);background:var(--accent-soft)}
+.rx-sum{border-color:transparent;padding:0 6px;color:var(--muted)}
+.rx-sum .rx-e+.rx-e{margin-left:-4px}
+.rx-e{font-size:17px;line-height:1}
+.rx-pick{display:flex;flex-wrap:wrap;gap:4px;padding:6px;border-radius:18px;background:var(--bg);border:1px solid var(--line)}
+.rx-pick button{width:40px;height:40px;border:0;border-radius:50%;background:none;font-size:22px;cursor:pointer;transition:transform .12s}
+.rx-pick button:hover{transform:scale(1.18)}
+.rx-pick button.on{background:var(--accent-soft);box-shadow:inset 0 0 0 1.5px var(--accent)}
+.rx-who{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:14px;background:var(--bg);font-size:13px}
+.rx-who div{display:grid;grid-template-columns:22px 22px 1fr;align-items:baseline;gap:4px}
 .ccount{display:inline-flex;align-items:center;gap:4px;color:var(--muted);font-size:13px;margin-left:8px;vertical-align:middle}
 .ccount svg{width:15px;height:15px}
 .comments .cmt{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}

@@ -182,7 +182,24 @@ function postCard(n, inDetail = false){
       ${link ? `<button class="btn btn-ghost btn-sm" data-a="openTermV" data-v="${t.id}">${myPart(S.me, t.id) ? "Podrobnosti" : "Prihlásiť sa"}: ${esc(t.title)} ${ico("chev")}</button>` : ""}
       <span class="linkbtn">Čítať ďalej</span>${comCount("news", n.id)}</div>
     ${photoGrid(n)}
+    ${reactionBar(n)}
   </article>`;
+}
+
+/* reakcie na novinky: jedna na človeka, ťuknutím na rovnakú sa zruší */
+const REACTIONS = ["❤️","👍","😂","😮","🎉","👏","😢","🙏","💪","🔥"];
+const reactionsOf = id => DB.reactions.filter(r => r.newsId === id);
+function reactionBar(n){
+  const list = reactionsOf(n.id), mine = list.find(r => r.vId === S.me), open = S.rxOpen === n.id, who = S.rxWho === n.id;
+  const groups = REACTIONS.map(e => [e, list.filter(r => r.emoji === e)]).filter(([, l]) => l.length).sort((a, b) => b[1].length - a[1].length);
+  return `<div class="rx">
+    <div class="rx-row">
+      <button type="button" class="rx-me${mine ? " on" : ""}" data-a="rxPick" data-v="${n.id}" aria-expanded="${open}" aria-label="${mine ? "Zmeniť reakciu" : "Pridať reakciu"}">${mine ? `<span class="rx-e">${mine.emoji}</span>Tvoja reakcia` : `${ico("smile")}Reagovať`}</button>
+      ${groups.length ? `<button type="button" class="rx-sum" data-a="rxWho" data-v="${n.id}" aria-expanded="${who}" aria-label="Kto reagoval">${groups.slice(0, 3).map(([e]) => `<span class="rx-e">${e}</span>`).join("")}<span class="num">${list.length}</span></button>` : ""}
+    </div>
+    ${open ? `<div class="rx-pick" role="group" aria-label="Vyber reakciu">${REACTIONS.map(e => `<button type="button" class="${mine?.emoji === e ? "on" : ""}" data-a="react" data-v="${n.id}" data-e="${e}" aria-label="Reakcia ${e}" aria-pressed="${mine?.emoji === e}">${e}</button>`).join("")}</div>` : ""}
+    ${who && groups.length ? `<div class="rx-who">${groups.map(([e, l]) => `<div><span class="rx-e">${e}</span><span class="num muted">${l.length}</span><span>${l.map(r => esc(r.vId === S.me ? "Ty" : r.name)).join(", ")}</span></div>`).join("")}</div>` : ""}
+  </div>`;
 }
 
 /* komentáre pod novinkou (kind "news") alebo termínom (kind "term") */
@@ -221,6 +238,7 @@ function renderNewsV(){
       ${n.body ? `<p class="news-body" style="white-space:pre-line">${linkify(n.body)}</p>` : ""}
       ${t ? `<button class="btn ${isPast(t) ? "btn-ghost" : "btn-primary"} btn-block" data-a="openTermV" data-v="${t.id}">${isPast(t) || myPart(S.me, t.id) ? "Podrobnosti" : "Prihlásiť sa"}: ${esc(t.title)} ${ico("chev")}</button>` : ""}
       ${n.photos.length ? `<div class="gallery">${n.photos.map((p, i) => `<button type="button" class="ph" data-a="photo" data-v="${n.id}" data-i="${i}" aria-label="Zväčšiť fotku ${i + 1}"><img src="${esc(p)}" alt="Fotka ${i + 1} k príspevku ${esc(n.title)}" loading="lazy"></button>`).join("")}</div>` : ""}
+      ${reactionBar(n)}
       ${commentsBlock("news", n.id)}
     </div></div></div>`;
 }

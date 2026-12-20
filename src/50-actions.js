@@ -193,6 +193,21 @@ const A = {
     notifyConfirm(p.vId, term(p.termId)?.title, before, term(p.termId)?.benefit === false); },
   attCancel: async el => { must(await sb.from("participations").update({status:"cancelled", decided_at:new Date().toISOString()}).eq("id", el.dataset.v)); await refresh(); },
   attReset: async el => { must(await sb.from("participations").update({status:"rsvp", decided_at:null}).eq("id", el.dataset.v)); await refresh(); },
+  rxPick: el => { S.rxOpen = S.rxOpen === el.dataset.v ? null : el.dataset.v; S.rxWho = null; },
+  rxWho: el => { S.rxWho = S.rxWho === el.dataset.v ? null : el.dataset.v; S.rxOpen = null; },
+  react: el => {
+    const id = el.dataset.v, e = el.dataset.e, mine = DB.reactions.find(r => r.newsId === id && r.vId === S.me), m = me();
+    S.rxOpen = null;
+    // hneď prekresliť, uloženie beží na pozadí
+    if (mine && mine.emoji === e) DB.reactions = DB.reactions.filter(r => r !== mine);
+    else if (mine) mine.emoji = e;
+    else DB.reactions.push({newsId:id, vId:S.me, emoji:e, at:new Date().toISOString(), name:`${m.first} ${m.last}`});
+    render();
+    const q = sb.from("news_reactions"), save = mine && !DB.reactions.includes(mine) ? q.delete().eq("news_id", id).eq("volunteer_id", S.me)
+      : mine ? q.update({emoji:e}).eq("news_id", id).eq("volunteer_id", S.me) : q.insert({news_id:id, volunteer_id:S.me, emoji:e});
+    save.then(must).catch(async err => { toast(errText(err)); await refresh(); render(); });
+    return "skip";
+  },
   pickVol: el => { const w = el.closest(".vpick"), q = w.querySelector(".vp-q"), h = w.querySelector("input[type=hidden]");
     const v = vol(el.dataset.v); h.value = el.dataset.v; q.value = v ? `${v.first} ${v.last}` : ""; w.querySelector(".vp-list").hidden = true;
     if (el.dataset.k === "scan-vol"){ S.scanVol = el.dataset.v; return; }
