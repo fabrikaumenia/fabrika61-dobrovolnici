@@ -137,7 +137,12 @@ function gameStart(d = "right"){
 function gameSchedule(){ clearInterval(GM.timer); GM.timer = setInterval(gameTick, Math.max(G_MIN, G_START - GM.eaten)); }
 function gamePause(){ if (GM?.state !== "play") return; GM.state = "paused"; clearInterval(GM.timer); gameMsg(`<b>PAUZA</b><span>Ťukni alebo šuchni a pokračuj</span>`); }
 function gameResume(){ if (GM?.state !== "paused") return; GM.state = "play"; gameMsg(null); gameSchedule(); }
-const gameHidden = () => { if (document.visibilityState === "hidden" || !document.hasFocus()) gamePause(); };
+// odchod z aplikácie (iná karta, hovor, iné okno) hru ukončí a výsledok sa uloží – pauza nie je
+const gameHidden = () => {
+  if (GM?.state !== "play" || (document.visibilityState !== "hidden" && document.hasFocus())) return;
+  clearInterval(GM.timer); GM.state = "over";
+  gameResult(GM.score, Math.max(1, Math.round((Date.now() - GM.started) / 1000)));
+};
 const buzz = p => { try { navigator.vibrate?.(p); } catch (e){} };
 
 function gameTick(){
