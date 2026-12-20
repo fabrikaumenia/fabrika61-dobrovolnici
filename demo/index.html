@@ -189,10 +189,10 @@ select.input{appearance:none;background-image:linear-gradient(45deg,transparent 
 /* reakcie na novinky */
 .rx{margin-top:12px;display:flex;flex-direction:column;gap:8px}
 .rx-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.rx-me,.rx-sum{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--line-strong);background:var(--surface);color:var(--muted);font:inherit;font-size:13px;cursor:pointer}
+.rx-me,.rx-sum{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:999px;border:0;background:var(--line);color:var(--muted);font:inherit;font-size:13px;font-weight:500;cursor:pointer}
 .rx-me .ico{width:17px;height:17px}
-.rx-me.on{color:var(--fg);border-color:var(--accent);background:var(--accent-soft)}
-.rx-sum{border-color:transparent;padding:0 6px;color:var(--muted)}
+.rx-me.on{color:var(--fg);background:var(--accent-soft)}
+.rx-sum{background:none;padding:0 6px}
 .rx-sum .rx-e+.rx-e{margin-left:-4px}
 .rx-e{font-size:17px;line-height:1}
 .rx-pick{display:flex;flex-wrap:wrap;gap:4px;padding:6px;border-radius:18px;background:var(--bg);border:1px solid var(--line)}
@@ -1144,8 +1144,8 @@ function postCard(n, inDetail = false){
     <div class="row" style="gap:10px;margin-top:12px;flex-wrap:wrap">
       ${link ? `<button class="btn btn-ghost btn-sm" data-a="openTermV" data-v="${t.id}">${myPart(S.me, t.id) ? "Podrobnosti" : "Prihlásiť sa"}: ${esc(t.title)} ${ico("chev")}</button>` : ""}
       <span class="linkbtn">Čítať ďalej</span>${comCount("news", n.id)}</div>
-    ${photoGrid(n)}
     ${reactionBar(n)}
+    ${photoGrid(n)}
   </article>`;
 }
 

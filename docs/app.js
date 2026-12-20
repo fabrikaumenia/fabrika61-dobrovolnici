@@ -1,7 +1,7 @@
 /* Fabrika 61 – aplikácia pre dobrovoľníkov
    Jeden ES modul bez build kroku. Dáta sú v Supabase, stránka je statická. */
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
-import { CFG } from "./config.js?v=1a7d6336";
+import { CFG } from "./config.js?v=7bc5c0b8";
 
 const sb = createClient(CFG.supabaseUrl, CFG.supabaseKey, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "implicit" },
@@ -424,8 +424,8 @@ function postCard(n, inDetail = false){
     <div class="row" style="gap:10px;margin-top:12px;flex-wrap:wrap">
       ${link ? `<button class="btn btn-ghost btn-sm" data-a="openTermV" data-v="${t.id}">${myPart(S.me, t.id) ? "Podrobnosti" : "Prihlásiť sa"}: ${esc(t.title)} ${ico("chev")}</button>` : ""}
       <span class="linkbtn">Čítať ďalej</span>${comCount("news", n.id)}</div>
-    ${photoGrid(n)}
     ${reactionBar(n)}
+    ${photoGrid(n)}
   </article>`;
 }
 

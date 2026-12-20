@@ -181,8 +181,8 @@ function postCard(n, inDetail = false){
     <div class="row" style="gap:10px;margin-top:12px;flex-wrap:wrap">
       ${link ? `<button class="btn btn-ghost btn-sm" data-a="openTermV" data-v="${t.id}">${myPart(S.me, t.id) ? "Podrobnosti" : "Prihlásiť sa"}: ${esc(t.title)} ${ico("chev")}</button>` : ""}
       <span class="linkbtn">Čítať ďalej</span>${comCount("news", n.id)}</div>
-    ${photoGrid(n)}
     ${reactionBar(n)}
+    ${photoGrid(n)}
   </article>`;
 }
 
