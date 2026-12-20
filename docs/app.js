@@ -1,7 +1,7 @@
 /* Fabrika 61 – aplikácia pre dobrovoľníkov
    Jeden ES modul bez build kroku. Dáta sú v Supabase, stránka je statická. */
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
-import { CFG } from "./config.js?v=7bc5c0b8";
+import { CFG } from "./config.js?v=a6d9a060";
 
 const sb = createClient(CFG.supabaseUrl, CFG.supabaseKey, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "implicit" },
@@ -952,7 +952,8 @@ function gameKey(e){
   const k = {ArrowUp:"up", ArrowDown:"down", ArrowLeft:"left", ArrowRight:"right", w:"up", s:"down", a:"left", d:"right", W:"up", S:"down", A:"left", D:"right"}[e.key];
   if (k){ e.preventDefault(); e.stopPropagation(); gameTurn(k); return; }
   if (e.key === "Escape"){ e.preventDefault(); gameClose(); return; }
-  if (e.key === " " || e.key === "p"){ e.preventDefault(); if (GM.state === "play") gamePause(); else if (GM.state === "paused") gameResume(); else if (GM.state === "ready") gameStart(); }
+  // medzerník hru len spustí alebo obnoví po automatickej pauze (odchod z aplikácie) – ručná pauza nie je
+  if (e.key === " "){ e.preventDefault(); if (GM.state === "paused") gameResume(); else if (GM.state === "ready") gameStart(); }
 }
 function gameTouchStart(e){
   if (e.target.closest("button")) return;
