@@ -268,12 +268,12 @@ async function notifyConfirm(vId, title, before, outsideBenefit = false){
   try {
     const after = yearCount(vId), tb = tierOf(before), ta = tierOf(after);
     if (after <= before){
-      if (outsideBenefit) await sendPush(`Účasť potvrdená: ${title || "termín"}`, "Ďakujeme za pomoc! Tento termín sa nepočíta do benefitov.", {to:[vId], kind:"confirm"});
+      if (outsideBenefit) await sendPush(`Účasť potvrdená: ${title || "termín"}`, "Ďakujeme za pomoc! Tento termín sa nepočíta do benefitov.", {to:[vId], kind:"confirm", link:"./#domov"});
       return;
     }
     const up = ta > tb;
     await sendPush(up ? `Odomkla sa ti úroveň ${ta}!` : `Účasť potvrdená: ${title || "šichta"}`,
-      up ? `Máš ${sichty(after)} tento rok. Pozri si nové benefity v aplikácii.` : `Máš ${sichty(after)} tento rok. Ďakujeme!`, {to:[vId], kind:"confirm"});
+      up ? `Máš ${sichty(after)} tento rok. Pozri si nové benefity v aplikácii.` : `Máš ${sichty(after)} tento rok. Ďakujeme!`, {to:[vId], kind:"confirm", link:up ? "./#benefity" : "./#domov"});
   } catch (e){ console.warn("notify", e); }
 }
 
@@ -412,7 +412,7 @@ async function handleSubmit(kind, fd, f){
       const photos = await uploadTermPhotos([]);
       const row = must(await sb.from("terms").insert({kind:S.newTermType, title:fd.title.trim(), date:fd.date, time_label:fd.time.trim(), description:fd.desc.trim(), capacity:parseInt(fd.cap, 10) || 10, created_by:S.me, photos, ...termExtra(fd)}).select().single());
       S.termDraft = []; S.openTerm = row.id; f.reset(); await refresh();
-      if (fd.push){ const n = await sendPush((row.kind === "shift" ? "Nová šichta: " : "Nové podujatie: ") + row.title, `${fmtShort(D(row.date))} · ${row.time_label}. Prihlás sa v aplikácii.`, targetOpts("term")); S.tgt = {mode:"all", help:[], when:[]}; toast(`Zverejnené. Upozornenie odišlo na ${n} ${pl(n,"zariadenie","zariadenia","zariadení")}.`); }
+      if (fd.push){ const n = await sendPush((row.kind === "shift" ? "Nová šichta: " : "Nové podujatie: ") + row.title, `${fmtShort(D(row.date))} · ${row.time_label}. Prihlás sa v aplikácii.`, {...targetOpts("term"), link:`./#termin=${row.id}`}); S.tgt = {mode:"all", help:[], when:[]}; toast(`Zverejnené. Upozornenie odišlo na ${n} ${pl(n,"zariadenie","zariadenia","zariadení")}.`); }
       else toast("Termín zverejnený");
     }
     if (kind === "editTerm"){
@@ -421,7 +421,7 @@ async function handleSubmit(kind, fd, f){
       must(await sb.from("terms").update({kind:S.newTermType, title:fd.title.trim(), date:fd.date, time_label:fd.time.trim(), description:fd.desc.trim(), capacity:parseInt(fd.cap, 10) || 10, photos, ...termExtra(fd)}).eq("id", id));
       await removeNewsPhotos(oldPhotos.filter(p => !photos.includes(p)));
       S.editTerm = null; S.termKeep = []; S.termDraft = []; S.newTermType = "shift"; S.openTerm = id; await refresh();
-      if (fd.notify && people.length){ const n = await sendPush(`Zmena: ${fd.title.trim()}`, `${fmtShort(D(fd.date))} · ${fd.time.trim()}. Pozri si podrobnosti v aplikácii.`, {to:people, kind:"term-change"}); toast(`Zmeny uložené. Upozornenie odišlo na ${n} ${pl(n,"zariadenie","zariadenia","zariadení")}.`); }
+      if (fd.notify && people.length){ const n = await sendPush(`Zmena: ${fd.title.trim()}`, `${fmtShort(D(fd.date))} · ${fd.time.trim()}. Pozri si podrobnosti v aplikácii.`, {to:people, kind:"term-change", link:`./#termin=${id}`}); toast(`Zmeny uložené. Upozornenie odišlo na ${n} ${pl(n,"zariadenie","zariadenia","zariadení")}.`); }
       else toast("Zmeny uložené");
     }
     if (kind === "comment"){
@@ -437,9 +437,9 @@ async function handleSubmit(kind, fd, f){
     if (kind === "newPost"){
       const photos = [];
       for (const ph of S.draftPhotos) photos.push(await uploadImage("news", `${YEAR}/${rid()}.jpg`, ph));
-      must(await sb.from("news").insert({kind:S.newsKind, title:fd.title.trim(), body:fd.body.trim(), term_id:fd.term || null, photos, created_by:S.me}));
+      const post = must(await sb.from("news").insert({kind:S.newsKind, title:fd.title.trim(), body:fd.body.trim(), term_id:fd.term || null, photos, created_by:S.me}).select().single());
       S.draftPhotos = []; f.reset(); await refresh();
-      if (fd.push){ const n = await sendPush(fd.title.trim(), fd.body.trim().slice(0, 120), targetOpts("news")); S.tgt = {mode:"all", help:[], when:[]}; toast(`Zverejnené. Upozornenie odišlo na ${n} ${pl(n,"zariadenie","zariadenia","zariadení")}.`); }
+      if (fd.push){ const n = await sendPush(fd.title.trim(), fd.body.trim().slice(0, 120), {...targetOpts("news"), link:`./#novinka=${post.id}`}); S.tgt = {mode:"all", help:[], when:[]}; toast(`Zverejnené. Upozornenie odišlo na ${n} ${pl(n,"zariadenie","zariadenia","zariadení")}.`); }
       else toast("Príspevok zverejnený");
     }
     if (kind === "editPost"){
@@ -477,6 +477,23 @@ async function handleSubmit(kind, fd, f){
 S.flt = F0();
 S.exportCols = new Set(EXP.filter(c => c[3]).map(c => c[0]));
 
+/* odkaz z push upozornenia: #termin=ID, #novinka=ID, #benefity, #hra, #domov */
+function openLink(hash){
+  const m = String(hash || "").match(/#(termin|novinka|benefity|hra|domov)(?:=([\w-]+))?/); if (!m || !S.me) return false;
+  const [, k, id] = m;
+  Object.assign(S, {screen:"vol", lightbox:null, rxOpen:null, rxWho:null});
+  if (k === "termin" && term(id)){ S.vtab = "terms"; S.newsOpen = null; S.termOpen = id; }
+  else if (k === "novinka" && DB.news.some(n => n.id === id)){ S.vtab = "home"; S.termOpen = null; S.newsOpen = id; }
+  else { S.newsOpen = null; S.termOpen = null; S.vtab = {benefity:"benefits", hra:"game"}[k] || "home"; }
+  if (location.hash.startsWith("#" + k)) history.replaceState(null, "", location.pathname + location.search);
+  toTop(); return true;
+}
+// aplikácia už je otvorená a používateľ ťukne na upozornenie – service worker pošle odkaz
+navigator.serviceWorker?.addEventListener("message", e => {
+  if (e.data?.type !== "open") return;
+  const go = () => { if (openLink(e.data.link)) render(); };
+  if (Date.now() - lastLoad > 5000) refresh().then(go, go); else go();
+});
 async function enterApp(){
   const m = await loadMe();
   if (!m){ S.screen = "auth"; S.authErr = "K tomuto účtu sme nenašli profil dobrovoľníka. Napíš nám prosím."; await sb.auth.signOut(); return; }
@@ -485,7 +502,7 @@ async function enterApp(){
   await swReady; await autoPush();
   if (S.authMode === "newpass") return;
   if (S.screen !== "vol" && S.screen !== "admin") S.screen = S.isAdmin && location.hash === "#admin" ? "admin" : "vol";
-  if (location.hash === "#hra"){ S.screen = "vol"; S.vtab = "game"; history.replaceState(null, "", location.pathname + location.search); }
+  openLink(location.hash);
   if (!me().gdprAt) openForm("complete", S.me);
 }
 

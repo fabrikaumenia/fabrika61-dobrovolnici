@@ -71,7 +71,7 @@ async function reminders() {
     const ids = (parts ?? []).map((p) => p.volunteer_id);
     if (!ids.length) continue;
     const subs = await recipients(ids);
-    const r = await deliver(subs, () => ({ title: `Zajtra: ${t.title}`, body: `${t.time_label}. Tešíme sa na teba!` }), "reminder", t.title);
+    const r = await deliver(subs, () => ({ title: `Zajtra: ${t.title}`, body: `${t.time_label}. Tešíme sa na teba!`, link: `./#termin=${t.id}` }), "reminder", t.title);
     total = { sent: total.sent + r.sent, failed: total.failed + r.failed, removed: total.removed + r.removed };
   }
   return total;
